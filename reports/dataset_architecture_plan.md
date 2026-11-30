@@ -1,8 +1,8 @@
 # ClinicalNote AI — Dataset Architecture Plan
 
-**Milestone:** Architecture planning only  
+**Milestone:** Milestone 5A — dataset architecture and source registry  
 **Date:** 2026-11-30  
-**Status:** Proposed design; no training data generated and no examples approved
+**Status:** Proposed design; no data downloaded, generated, or approved
 
 This report uses the findings in [`pilot_dataset_audit.md`](pilot_dataset_audit.md). It is a design document, not a validation report or a grant of permission to use any source. The JSON snippets below are schema templates with placeholders; they are **not training examples**.
 
@@ -18,6 +18,14 @@ Keep the tasks in separate files, schemas, validation decisions, and eventual tr
 Task A's existing target is just the expansion. That does not explicitly preserve the rest of the instruction. The proposed `resolved_instruction` target retains the full source and changes only the abbreviation under review. Keep `verified_meaning` as evidence/annotation; it is not a substitute for the preserved instruction. If a source is ambiguous, contradictory, or unsupported, do not produce a guessed resolved instruction.
 
 For Task B, use four stored `text_type` values to cover the three requested content categories: surgical report; postoperative instruction; discharge summary; discharge instruction. The last two together form the discharge-summary/instructions category. Surgical reports and summaries may be longer than instructions, so track both document-level counts and token totals to avoid letting long notes dominate training.
+
+Follow the assignment's source roles. MeDAL is the primary base for Task A; retain its original sentence, abbreviation target, candidate expansions, and labelled answer. Keep MeDAL's benchmark split separate from training and keep the additional 100-item India-focused collection separately sourced and versioned. For Task B, MTSamples is candidate source text only: filter individual records by their actual content and type, since not every transcription is a discharge instruction. MedMCQA supports Indian terminology/context; its MCQs are not simplification pairs. ICD-10, RxNorm, published WHO, ICMR, and MoHFW materials are versioned references, not substitute input text. Synthea is optional synthetic structured data; a note derived from it must be labeled derived synthetic text, never an original Synthea discharge summary.
+
+### Proposed data flow
+
+**Approved source material → ingestion and provenance → filtering and structuring → Qwen draft generation where appropriate → automated preservation checks → human clinical/language review → eligible JSONL → Gemma training and independent evaluation.**
+
+Qwen may draft from source text or create context examples from already verified Task A seeds. It must not decide clinical truth, choose an unsupported abbreviation sense, invent missing facts, or replace labels already provided by MeDAL. All outputs stay pending until clinical and language review. MedMCQA is not transformed into Task B rewrite pairs. Training and evaluation examples remain isolated by source/duplicate group.
 
 Do not put pending, blocked, contradictory, unlicensed, or otherwise unreviewed records into a training export. Keep a separate evaluation set and group splits by source document and duplicate cluster. The future data-preparation milestone should enforce these gates; this report does not implement them.
 
@@ -225,34 +233,20 @@ Do not choose a fixed final record count before source availability, reviewer ca
 
 ## 5. Source and licensing strategy
 
-### Abbreviation reference issue
+The source-by-source registry is maintained in [`source_registry.md`](source_registry.md). It records official URLs, version status, blank download/access dates, licence or terms verification, attribution, restrictions, intended role, and current disposition.
 
-The audit found that the MoHFW URL recorded in the current seeds returns 404. The alternative [NHSRC-hosted Part-III code directory](https://nhsrcindia.org/sites/default/files/2021-04/Part-III%20Code%20Directories%20Health%20MDDS_0.pdf) contains the listed frequency terms, but the [NHSRC index calls the document a draft for discussion](https://www.nhsrcindia.org/ref-MDASFHD-DVFD). It should not be promoted to verified clinical authority just because it is hosted by an official organization. Do not silently replace the broken URL. If considered again, add a new source record with the working URL, title, page/table, access date, draft status, terms status, and a `supersedes_source_id` link; keep the old source record in the audit trail. Prefer a current, approved medication-safety or institutional prescribing standard, and require a qualified reviewer to verify each context-specific meaning.
+The Milestone 3 abbreviation source URL is broken, and the available NHSRC-hosted frequency directory is identified by its index as a draft for discussion. Do not treat that draft as verified clinical authority. Do not silently replace the old URL; any later change needs a new source ID, `supersedes_source_id`, reason/date, and review trail.
 
-No single general abbreviation glossary should be treated as sufficient authority. Abbreviations vary by specialty, institution, and context. Use a source appropriate to the specific meaning; use medication-safety lists to identify unsafe forms, not as a dictionary of approved meanings.
+Key use rules:
 
-### Candidate sources and permitted role
+- **MeDAL** is the primary Task A base dataset, but its Hub licence is unknown. Preserve its original labels and benchmark splits; rights must be clarified before use.
+- **MTSamples** is a Task B candidate source, not a label that all rows are discharge instructions. Review each item and source rights; translation/training terms remain unresolved.
+- **MedMCQA** supports Indian terminology/context only. Do not convert its MCQs into simplification pairs.
+- **ICD-10, RxNorm, WHO, ICMR, and MoHFW** are versioned reference sources. Record document/release versions and use them to verify terminology/facts, not to replace input text.
+- **Synthea** is optional. Record version, configuration, seed, export format, and transformations. Clearly label derived notes as synthetic and derived, not as original Synthea discharge summaries.
+- Existing raw archive material is `excluded_pending_provenance` until origin, relevance, and rights are verified. The source registry records it without opening or processing its contents.
 
-Access dates below are the date checked for this plan: **2026-11-30**. Confirm the current version and terms again when a source is actually added to a dataset.
-
-| Source | Publisher and relevant section | What it can support | Licence / reuse status and recommendation |
-|---|---|---|---|
-| [MeDAL dataset card](https://huggingface.co/datasets/McGill-NLP/medal) and [paper](https://aclanthology.org/2020.clinicalnlp-1.15/) | McGill-NLP / Wen, Lu & Reddy; dataset summary, fields, splits, and paper method | Contextual abbreviation-disambiguation examples and candidate senses, mainly biomedical English; not Indian dosing authority. | Hugging Face metadata reports the licence as **unknown**. Do not download or train on it until the dataset authors and underlying PubMed/source-text rights are clarified. Record its large download footprint before any later approval. |
-| [Joint Commission abbreviation FAQ](https://www.jointcommission.org/en/knowledge-library/support-center/standards-interpretation/standards-faqs/000001229) and [Official Do Not Use List](https://www.jointcommission.org/-/media/tjc/documents/resources/patient-safety-topics/patient-safety/do_not_use_list_9_14_18.pdf) | The Joint Commission; FAQ “Standardization” and “Prohibited Abbreviations”; list, p. 1 | Safety screen for error-prone forms and support for context-sensitive handling. The Commission says it does not publish an approved-abbreviation list. | The PDF says it may be copied and distributed; verify reuse terms for derivative/training use. US accreditation context: not an Indian expansion authority and not a positive abbreviation glossary. |
-| [National Formulary of India 2011, “Common Abbreviations”](https://cdsco.gov.in/opencms/resources/UploadCDSCOWeb/2018/UploadDataBankContent/NFI_2011%20%281%29.pdf) | Indian Pharmacopoeia Commission / CDSCO-hosted NFI; front matter, “Common Abbreviations” | Cross-checks some pharmacology/regulatory terms and their intended domain. | Publicly accessible, but a clear reuse licence was not found during this review. Treat as `unknown` for redistribution/training until confirmed. It is an older edition and must not override current prescribing guidance. |
-| [NMC AMR Module for Prescribers](https://www.nmc.org.in/wp-content/uploads/2024/06/AMR%20Module%20for%20Prescribers.pdf) | National Medical Commission; “List of Abbreviations” | Cross-check selected antimicrobial and stewardship terminology in its stated domain. | No reuse licence identified in the retrieved document. Use only for meanings in scope and only after terms are checked; not a general dosing-abbreviation authority. |
-| [NHSRC Part-III Code Directory](https://nhsrcindia.org/sites/default/files/2021-04/Part-III%20Code%20Directories%20Health%20MDDS_0.pdf) | National Health Systems Resource Centre / Health Domain Committee; Medication Frequency CD05.023, p. 81 | Documents the frequency labels found in the pilot. | Explicitly listed by NHSRC as a draft for discussion; terms unclear. Do not treat as verified clinical authority or training source without an approved version and rights confirmation. |
-| [RxNorm Terms of Service](https://www.nlm.nih.gov/research/umls/rxnorm/docs/termsofservice.html) and [RxNorm FAQ](https://www.nlm.nih.gov/research/umls/rxnorm/faq.html) | US National Library of Medicine; data terms and source-vocabulary notes | Medication name/normalized drug-name cross-checks, not abbreviation expansion. | The NLM-created RxNorm identifiers/names are public domain with requested attribution; full releases include third-party vocabularies and require a UMLS licence, with source-specific restrictions. Current Prescribable Content has distinct access terms. Content is US-centric; do not assume complete coverage of Indian brands. |
-| [Synthea repository](https://github.com/synthetichealth/synthea) | The Synthea project; project README and licence | Generator for explicitly synthetic patient histories and structured encounters. It may help create source scaffolds, not verified prose or clinical truth. | Repository code is Apache-2.0. Record generator version, configuration, seed, and output provenance; do not assume the code licence alone settles terms for every generated asset or downstream component. |
-| [MTSamples home and legal/usage notice](https://www.mtsamples.com/index.asp) | MTSamples/MTHelpLine; sample-report notice | Candidate source text for report structure if item-level provenance and rights are clear. The site describes reports as user-contributed examples, warns they are not guaranteed complete/error-free, and requires attribution for educational sharing. | The site permission found is limited to print/share/link educational use; it does not clearly grant derivative model-training rights or Bengali translation. A dataset NOTICE also reports “Do Not Translate or Localize.” Do not create Bengali translations or training copies from it without explicit rights clarification. |
-
-The existing `data/raw/archive.zip` and extracted surgery JSONL were not audited in Milestone 3 for source lineage or licence. Treat them as **unverified** until each file is mapped to its originating dataset, record IDs, source date, licence, and any translation/training restrictions. A third-party package's licence label does not automatically replace the original source's terms.
-
-### Required source registry fields
-
-For every source, keep: `source_id`, exact title, publisher/maintainer, direct URL, access date, source version/publication date, relevant page/section/table/record ID, licence name and URL or exact terms, reuse status, attribution requirements, language/translation restrictions, and a content checksum for the downloaded source artifact when one is retained. Use `reuse_status` values such as `permitted`, `permission_required`, `unknown`, and `prohibited`; `publicly accessible` is not itself a reuse status.
-
-When a source URL changes or a better authority is found, add a new source ID and record `supersedes_source_id`, the reason, date, and reviewer. Do not edit an old record's source pointer in place or imply that the new source was used for past labels.
+Public access does not imply model-training rights. Unknown terms remain `pending_verification`, and such material is not eligible for training or benchmark evaluation.
 
 ## 6. Data quality and validation workflow
 
@@ -278,6 +272,12 @@ After this plan is reviewed and approved:
 7. Implement duplicate grouping and group-safe train/validation/test splits only after data have passed provenance and review gates.
 8. Update the README and keep a versioned data card/source appendix with the final datasets.
 
-## 8. Decision requested
+## 8. Data flow and hardware gates
 
-Please review the schemas, the Task A preservation target, and the proposed source policy. No implementation, seed changes, pilot corrections, or training data generation has been done in this milestone. Human approval is still required for all existing pilot examples.
+The proposed data flow is: **approved source material → ingestion and provenance → filtering and structuring → Qwen draft generation where appropriate → automated preservation checks → human clinical/language review → eligible JSONL → Gemma training and independent evaluation.** MeDAL labels must be preserved rather than regenerated. Qwen cannot establish clinical truth or fill missing facts. Human review is required before data are eligible and before any model output reaches a patient.
+
+The assignment sets a final-model constraint of **8 GB GPU memory or less** and requires human review of every output before it reaches a patient. Do not assume the previously selected Gemma model or a proposed LoRA/QLoRA setup meets this limit. Model access, licence, architecture/tooling support, T4 memory use during training, and measured inference memory/speed all require later verification. No model or hardware compatibility was tested for this documentation milestone.
+
+## 9. Decision requested
+
+Please review the revised source roles, source registry dispositions, schemas, Task A preservation target, and hardware gates. No implementation, dataset changes, data download, example generation, or model training has been done in this milestone. Human approval is still required for all existing pilot examples.
