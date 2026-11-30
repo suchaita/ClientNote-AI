@@ -31,6 +31,10 @@ Do not put pending, blocked, contradictory, unlicensed, or otherwise unreviewed 
 
 ## 2. Proposed JSONL schemas
 
+### Implemented schema version
+
+The proposals in this section are represented by version **1.0.0** in [`../schemas/task_a_v1.json`](../schemas/task_a_v1.json) and [`../schemas/task_b_v1.json`](../schemas/task_b_v1.json). The implementation keeps the task schemas separate and carries forward the proposed fields. It adds an explicit `schema_version`, source reuse status and provenance fields, generation lineage, separate human-review states, source spans for Task B facts, and separate storage for an original Task A source label versus the proposed `resolved_instruction`. Existing seed and pilot JSONL files predate v1.0.0; this milestone audits them without migrating or rewriting them.
+
 ### Shared conventions
 
 - One JSON object per line, UTF-8, one target task per file.

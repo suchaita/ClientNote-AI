@@ -45,3 +45,27 @@ model files to be present locally first; runtime code must load those local
 files and must not call an external inference API. No patient data should be
 used in this project. The existing raw data folder is ignored by Git to avoid
 accidentally committing unreviewed records.
+
+## Read-only dataset audit
+
+The separate Task A and Task B JSONL schemas are version **1.0.0**, in
+`schemas/task_a_v1.json` and `schemas/task_b_v1.json`. Their relationship to
+the proposed architecture is documented in `reports/dataset_architecture_plan.md`.
+Run the standard-library audit validator from the project root with the files
+you want to inspect:
+
+```powershell
+python scripts/validate_datasets.py `
+  --task-a datasets/generated/abbreviation_pilot.jsonl `
+  --task-b datasets/generated/discharge_pilot.jsonl `
+  --seed-a datasets/raw/abbreviation_verified_seeds.jsonl `
+  --seed-b datasets/raw/discharge_instruction_seeds.jsonl `
+  --report reports/dataset_validation_audit.md
+```
+
+The validator reads inputs without changing them. It refuses to overwrite an
+existing report path. Seed inputs receive lightweight legacy-format checks;
+task files are checked against schema v1.0.0. A structurally valid record is
+not necessarily clinically correct, human validated, or eligible for training.
+Warnings and errors must be reviewed by people; the script never edits or
+approves records.

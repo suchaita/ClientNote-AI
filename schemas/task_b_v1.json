@@ -1,0 +1,107 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://clinicalnote-ai.invalid/schemas/task-b/1.0.0",
+  "title": "ClinicalNote AI Task B: medical text simplification",
+  "description": "Version 1.0.0 schema. Clinical fact inventory and each language/review status are explicit.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version", "example_id", "task", "text_type", "source_text", "simple_english", "bengali",
+    "critical_clinical_facts", "fact_inventory_status", "source", "generation_metadata", "issue_flags",
+    "clinical_validation_status", "english_validation_status", "bengali_validation_status", "review", "duplicate_group_id"
+  ],
+  "properties": {
+    "schema_version": {"const": "1.0.0"},
+    "example_id": {"type": "string", "minLength": 1},
+    "task": {"const": "medical_text_simplification"},
+    "text_type": {"enum": ["surgical_report", "postoperative_instruction", "discharge_summary", "discharge_instruction"]},
+    "source_text": {"type": "string", "minLength": 1},
+    "simple_english": {"type": ["string", "null"], "minLength": 1},
+    "bengali": {"type": ["string", "null"], "minLength": 1},
+    "critical_clinical_facts": {"type": "array", "items": {"$ref": "#/$defs/clinical_fact"}},
+    "fact_inventory_status": {"$ref": "#/$defs/review_status"},
+    "source": {"type": "array", "minItems": 1, "items": {"$ref": "#/$defs/source"}},
+    "generation_metadata": {"$ref": "#/$defs/generation_metadata"},
+    "issue_flags": {
+      "type": "array",
+      "items": {"enum": ["ambiguous_source", "contradictory_source", "incomplete_source", "unverified_source", "unsupported_output", "missing_fact", "source_rights_unresolved", "other"]}
+    },
+    "clinical_validation_status": {"$ref": "#/$defs/review_status"},
+    "english_validation_status": {"$ref": "#/$defs/review_status"},
+    "bengali_validation_status": {"$ref": "#/$defs/review_status"},
+    "review": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["clinical_reviewer_role", "english_reviewer_role", "bengali_reviewer_role", "reviewed_at", "notes"],
+      "properties": {
+        "clinical_reviewer_role": {"type": ["string", "null"]},
+        "english_reviewer_role": {"type": ["string", "null"]},
+        "bengali_reviewer_role": {"type": ["string", "null"]},
+        "reviewed_at": {"type": ["string", "null"]},
+        "notes": {"type": "array", "items": {"type": "string"}}
+      }
+    },
+    "duplicate_group_id": {"type": ["string", "null"]}
+  },
+  "$defs": {
+    "clinical_fact": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["fact_id", "category", "source_span", "canonical_value", "required_in_outputs"],
+      "properties": {
+        "fact_id": {"type": "string", "minLength": 1},
+        "category": {"enum": ["medication_name", "dose", "unit", "quantity", "frequency", "duration", "route", "timing", "meal_instruction", "negation", "restriction", "warning_sign", "emergency_action", "follow_up", "procedure_step", "anatomy_or_laterality", "other"]},
+        "source_span": {"$ref": "#/$defs/text_span"},
+        "canonical_value": {"type": ["string", "null"]},
+        "required_in_outputs": {"type": "array", "minItems": 1, "uniqueItems": true, "items": {"enum": ["simple_english", "bengali"]}}
+      }
+    },
+    "text_span": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["start", "end", "text"],
+      "properties": {
+        "start": {"type": "integer", "minimum": 0},
+        "end": {"type": "integer", "minimum": 1},
+        "text": {"type": "string", "minLength": 1}
+      }
+    },
+    "source": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "source_id", "title", "publisher", "url", "access_date", "section_or_page",
+        "version_or_date", "license_or_terms", "license_url", "reuse_status", "source_type"
+      ],
+      "properties": {
+        "source_id": {"type": "string", "minLength": 1},
+        "title": {"type": "string", "minLength": 1},
+        "publisher": {"type": "string", "minLength": 1},
+        "url": {"type": ["string", "null"]},
+        "access_date": {"type": ["string", "null"]},
+        "section_or_page": {"type": ["string", "null"]},
+        "version_or_date": {"type": ["string", "null"]},
+        "license_or_terms": {"type": "string", "minLength": 1},
+        "license_url": {"type": ["string", "null"]},
+        "reuse_status": {"enum": ["permitted", "permission_required", "unknown", "prohibited", "pending_verification"]},
+        "source_type": {"enum": ["public_dataset", "public_reference", "project_authored_synthetic", "synthetic_generator", "other"]}
+      }
+    },
+    "generation_metadata": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["method", "model_id", "model_revision", "prompt_version", "generated_at", "seed_ids"],
+      "properties": {
+        "method": {"enum": ["human_curated", "curated_pilot", "seed_pilot", "qwen_local", "synthea", "other"]},
+        "model_id": {"type": ["string", "null"]},
+        "model_revision": {"type": ["string", "null"]},
+        "prompt_version": {"type": ["string", "null"]},
+        "generated_at": {"type": ["string", "null"]},
+        "seed_ids": {"type": "array", "items": {"type": "string"}}
+      }
+    },
+    "review_status": {
+      "enum": ["pending_human_validation", "human_validated", "needs_correction", "blocked_source_issue", "rejected"]
+    }
+  }
+}
