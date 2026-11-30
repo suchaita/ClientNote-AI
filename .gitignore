@@ -1,0 +1,14 @@
+# Project-local Python environment and generated Python files
+.venv/
+__pycache__/
+*.py[cod]
+
+# Local secrets and downloaded model/cache files
+.env
+.env.*
+!.env.example
+.cache/
+models/
+
+# Existing raw inputs may contain sensitive records; keep them out of Git.
+data/raw/
