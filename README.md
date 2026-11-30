@@ -69,3 +69,25 @@ task files are checked against schema v1.0.0. A structurally valid record is
 not necessarily clinically correct, human validated, or eligible for training.
 Warnings and errors must be reviewed by people; the script never edits or
 approves records.
+
+## Milestone 6: source approval and annotation
+
+Review [the source approval matrix](reports/source_approval_matrix.md) and
+[registry](reports/source_registry.md) before selecting material. Annotate Task A
+and Task B separately using the [Task A guide](docs/task_a_annotation_guidelines.md),
+[Task B guide](docs/task_b_annotation_guidelines.md), and
+[human-review workflow](docs/human_review_workflow.md). The
+[split policy](docs/dataset_split_policy.md) and
+[v1.0.0 metadata templates](docs/annotation_metadata_template.md) explain
+provenance and leakage controls.
+
+Run the read-only readiness check from the project root:
+
+```powershell
+python scripts/check_annotation_readiness.py
+```
+
+It prints source decisions, documentation coverage, and pilot review statuses;
+it exits non-zero while training readiness is not established. No current
+record is training-approved. The checker does not approve sources or records
+and does not establish clinical safety.

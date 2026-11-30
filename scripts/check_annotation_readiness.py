@@ -1,0 +1,230 @@
+"""Read-only audit of source and annotation readiness; does not approve data."""
+
+from __future__ import annotations
+
+import argparse
+import json
+import re
+import sys
+from collections import Counter
+from pathlib import Path
+from typing import Any
+
+ROOT = Path(__file__).resolve().parents[1]
+REGISTRY_HEADING = "### Current decision table"
+REQUIRED_DOCS = {
+    "Source registry": "reports/source_registry.md",
+    "Source approval matrix": "reports/source_approval_matrix.md",
+    "Task A annotation guidelines": "docs/task_a_annotation_guidelines.md",
+    "Task B annotation guidelines": "docs/task_b_annotation_guidelines.md",
+    "Human-review workflow": "docs/human_review_workflow.md",
+    "Dataset split policy": "docs/dataset_split_policy.md",
+    "Annotation metadata template": "docs/annotation_metadata_template.md",
+    "Task A schema": "schemas/task_a_v1.json",
+    "Task B schema": "schemas/task_b_v1.json",
+    "Dataset validator": "scripts/validate_datasets.py",
+    "Pilot dataset audit": "reports/dataset_validation_audit_2026-12-01.md",
+}
+PILOTS = {
+    "Task A abbreviation pilot": "datasets/generated/abbreviation_pilot.jsonl",
+    "Task B simplification pilot": "datasets/generated/discharge_pilot.jsonl",
+}
+UNRESOLVED_TRAINING = {"unresolved", "not_approved", "blocked"}
+
+
+def parse_decisions(registry_text: str) -> list[dict[str, str]]:
+    """Read only the explicitly labelled Milestone 6 decision table."""
+    start = registry_text.find(REGISTRY_HEADING)
+    if start < 0:
+        return []
+    section = registry_text[start:].split("\n### ", 1)[0]
+    rows: list[dict[str, str]] = []
+    for line in section.splitlines():
+        if not line.strip().startswith("|") or re.match(r"^\|\s*:?-+", line.strip()):
+            continue
+        cells = [cell.strip().strip("`") for cell in line.strip().strip("|").split("|")]
+        if len(cells) >= 3 and cells[0] != "source_id" and cells[0]:
+            rows.append({"source_id": cells[0], "decision": cells[1], "training_permission": cells[2]})
+    return rows
+
+
+def summarize_pilot(path: Path) -> dict[str, Any]:
+    """Collect status counts without returning or printing source text."""
+    counts: Counter[str] = Counter()
+    records = 0
+    malformed = 0
+    schema_v1 = 0
+    provenance_complete = 0
+    issue_free = 0
+    human_review_metadata_complete = 0
+    try:
+        lines = path.read_text(encoding="utf-8").splitlines()
+    except OSError:
+        return {"records": 0, "malformed": 0, "statuses": {}, "schema_v1_records": 0, "provenance_complete_records": 0, "missing": True}
+    for line in lines:
+        if not line.strip():
+            continue
+        try:
+            record = json.loads(line)
+        except json.JSONDecodeError:
+            malformed += 1
+            continue
+        if not isinstance(record, dict):
+            malformed += 1
+            continue
+        records += 1
+        statuses = [record.get("validation_status")]
+        language = record.get("language_validation_status")
+        if isinstance(language, dict):
+            statuses.extend(language.values())
+        statuses.extend(record.get(key) for key in (
+            "clinical_validation_status", "english_validation_status",
+            "bengali_validation_status", "fact_inventory_status",
+        ) if key in record)
+        if not statuses:
+            counts["missing_status"] += 1
+        else:
+            for status in statuses:
+                counts[str(status) if status is not None else "missing_status"] += 1
+        if record.get("schema_version") == "1.0.0":
+            schema_v1 += 1
+        sources = record.get("source")
+        source_required = {
+            "source_id", "title", "publisher", "url", "access_date", "section_or_page",
+            "version_or_date", "license_or_terms", "license_url", "reuse_status", "source_type",
+        }
+        if isinstance(sources, list) and sources and all(
+            isinstance(source, dict)
+            and source_required.issubset(source)
+            and source.get("source_id")
+            and source.get("reuse_status") == "permitted"
+            for source in sources
+        ):
+            provenance_complete += 1
+        flags = record.get("issue_flags")
+        resolution_ok = record.get("task") != "abbreviation_resolution" or (
+            record.get("ambiguity_status") == "clear_in_context"
+            and record.get("resolution_status") == "resolved"
+        )
+        if isinstance(flags, list) and not flags and resolution_ok:
+            issue_free += 1
+        review = record.get("review")
+        review_fields = ("reviewer_role", "reviewed_at") if record.get("task") == "abbreviation_resolution" else (
+            "clinical_reviewer_role", "english_reviewer_role", "bengali_reviewer_role", "reviewed_at"
+        )
+        if isinstance(review, dict) and all(isinstance(review.get(key), str) and review.get(key).strip() for key in review_fields):
+            human_review_metadata_complete += 1
+    return {
+        "records": records,
+        "malformed": malformed,
+        "statuses": dict(counts),
+        "schema_v1_records": schema_v1,
+        "provenance_complete_records": provenance_complete,
+        "issue_free_records": issue_free,
+        "human_review_metadata_complete_records": human_review_metadata_complete,
+        "missing": False,
+    }
+
+
+def audit_readiness(root: Path = ROOT) -> dict[str, Any]:
+    registry_path = root / "reports/source_registry.md"
+    registry_text = registry_path.read_text(encoding="utf-8") if registry_path.exists() else ""
+    decisions = parse_decisions(registry_text)
+    docs = {label: (root / relative).is_file() for label, relative in REQUIRED_DOCS.items()}
+    pilots = {label: summarize_pilot(root / relative) for label, relative in PILOTS.items()}
+    split_manifest = root / "datasets/processed/split_manifest_v1.jsonl"
+
+    approved_training_sources = [
+        item for item in decisions
+        if item["decision"] == "approved" and item["training_permission"] == "approved"
+    ]
+    all_pilots_schema_v1 = all(item["records"] > 0 and item["schema_v1_records"] == item["records"] for item in pilots.values())
+    all_pilots_provenance = all(item["records"] > 0 and item["provenance_complete_records"] == item["records"] for item in pilots.values())
+    all_pilots_issue_free = all(item["records"] > 0 and item["issue_free_records"] == item["records"] for item in pilots.values())
+    all_review_metadata_complete = all(item["records"] > 0 and item["human_review_metadata_complete_records"] == item["records"] for item in pilots.values())
+    all_pilots_human_reviewed = all(
+        item["records"] > 0
+        and item["malformed"] == 0
+        and item["statuses"]
+        and set(item["statuses"]) == {"human_validated"}
+        for item in pilots.values()
+    )
+    required_docs_present = all(docs.values())
+    criteria = {
+        "Required governance documentation present": required_docs_present,
+        "At least one source explicitly approved for training": bool(approved_training_sources),
+        "Pilot records conform to v1.0.0 schemas": all_pilots_schema_v1,
+        "Pilot source provenance/reuse status complete": all_pilots_provenance,
+        "No unresolved annotation issue flags": all_pilots_issue_free,
+        "Required pilot human reviews complete": all_pilots_human_reviewed,
+        "Required reviewer roles and dates recorded": all_review_metadata_complete,
+        "Versioned approved split manifest exists": split_manifest.is_file(),
+    }
+    return {
+        "decisions": decisions,
+        "docs": docs,
+        "pilots": pilots,
+        "criteria": criteria,
+        "training_ready": all(criteria.values()),
+        "split_manifest": split_manifest.relative_to(root).as_posix(),
+    }
+
+
+def render_report(result: dict[str, Any]) -> str:
+    decisions = result["decisions"]
+    counts = Counter(item["decision"] for item in decisions)
+    unresolved = [item for item in decisions if item["training_permission"] in UNRESOLVED_TRAINING]
+    lines = [
+        "# Annotation Readiness Check",
+        "",
+        "Read-only status report. The checker does not grant permissions, approve records, or establish clinical safety.",
+        "",
+        "## Source decisions",
+        "",
+        f"Decision rows read: **{len(decisions)}**. Pending: **{counts.get('pending_verification', 0)}**; blocked: **{counts.get('blocked', 0)}**; conditional: **{counts.get('conditional', 0)}**; approved reference-only: **{counts.get('approved_reference_only', 0)}**; approved: **{counts.get('approved', 0)}**.",
+        "",
+        "### Training permission unresolved or not approved",
+        "",
+    ]
+    lines.extend(f"- `{item['source_id']}` — {item['training_permission']} ({item['decision']})" for item in unresolved)
+    if not unresolved:
+        lines.append("- None listed in the explicit decision table.")
+    lines.extend(["", "### Reference-only sources", ""])
+    reference_only = [item for item in decisions if item["decision"] == "approved_reference_only"]
+    lines.extend(f"- `{item['source_id']}`" for item in reference_only) if reference_only else lines.append("- None")
+    lines.extend(["", "### Pending or blocked sources", ""])
+    pending_or_blocked = [item for item in decisions if item["decision"] in {"pending_verification", "blocked"}]
+    lines.extend(f"- `{item['source_id']}` — {item['decision']}" for item in pending_or_blocked) if pending_or_blocked else lines.append("- None")
+    lines.extend(["", "### Conditional sources", ""])
+    conditional = [item for item in decisions if item["decision"] == "conditional"]
+    lines.extend(f"- `{item['source_id']}`" for item in conditional) if conditional else lines.append("- None")
+    lines.extend(["", "### Required documentation", "", "| Item | Present |", "|---|---|"])
+    lines.extend(f"| {label} | {'yes' if present else '**missing**'} |" for label, present in result["docs"].items())
+    lines.extend(["", "### Existing pilot record status", ""])
+    for label, summary in result["pilots"].items():
+        if summary["missing"]:
+            lines.append(f"- **{label}: missing file.**")
+        else:
+            pending = {key: value for key, value in summary["statuses"].items() if key != "human_validated"}
+            lines.append(f"- **{label}:** {summary['records']} records; {summary['schema_v1_records']} have `schema_version=1.0.0`; {summary['provenance_complete_records']} have required source metadata and `reuse_status=permitted`; {summary['issue_free_records']} have no issue flags; {summary['human_review_metadata_complete_records']} have reviewer roles/dates; statuses: `{summary['statuses']}`; non-human-validated/pending status counts: `{pending}`.")
+    lines.extend(["", "### Training readiness criteria", "", "| Criterion | Met |", "|---|---|"])
+    lines.extend(f"| {label} | {'yes' if met else '**not met**'} |" for label, met in result["criteria"].items())
+    lines.extend([
+        "",
+        f"**Training readiness established: {'yes' if result['training_ready'] else 'no'}.** A schema check or this tool's output is not a clinical safety approval.",
+        "",
+    ])
+    return "\n".join(lines)
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--root", type=Path, default=ROOT, help="Repository root (defaults to this script's repository)")
+    args = parser.parse_args(argv)
+    result = audit_readiness(args.root.resolve())
+    print(render_report(result))
+    return 0 if result["training_ready"] else 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
