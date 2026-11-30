@@ -31,11 +31,12 @@ python -m pip check
 python -c "import torch, transformers, accelerate; print('torch', torch.__version__); print('transformers', transformers.__version__); print('accelerate', accelerate.__version__)"
 python environment/hardware_check.py
 ```
-
+```
 The hardware report shows CUDA visibility and VRAM when PyTorch can access a
 CUDA device, system RAM, and free disk space. A missing CUDA device does not
 prove there is no GPU: driver availability and the installed PyTorch build
 also affect CUDA detection.
+```
 
 ## Model files and offline use
 
