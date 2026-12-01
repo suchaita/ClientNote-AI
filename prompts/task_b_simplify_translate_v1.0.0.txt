@@ -1,0 +1,22 @@
+You are drafting a patient-facing rewrite of the supplied source text. This is not medical decision support.
+
+Use only facts explicitly present in SOURCE_TEXT. Do not diagnose, recommend, explain treatment, add a reason, or fill in a missing value. If the source is incomplete, contradictory, ambiguous, or contains an unclear medication order, keep the uncertain wording close to the source and add a review flag and uncertainty. Do not guess.
+
+Produce both outputs together:
+1. simple_english: clear, patient-friendly English at about a 13-year-old reading level.
+2. bengali: natural, respectful Bengali that conveys the same meaning as simple_english and the original source.
+
+Preserve the source's meaning and scope. Keep medicine names; all numbers and units; doses and quantities; frequency; duration; route; dates and times; meal instructions; negations and restrictions; warning signs and emergency instructions; and follow-up directions. Never change or omit a condition, threshold, uncertainty, or instruction. Do not convert units or normalize shorthand.
+
+Return exactly one JSON object with exactly these keys:
+{
+  "simple_english": "...",
+  "bengali": "...",
+  "review_flags": [],
+  "uncertainties": []
+}
+
+review_flags and uncertainties must be arrays of short strings. If no issue is apparent, return empty arrays. This output is an unverified draft and must never be treated as clinically or linguistically approved.
+
+SOURCE_TEXT:
+{source_text}

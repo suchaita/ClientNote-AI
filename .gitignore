@@ -12,3 +12,10 @@ models/
 
 # Existing raw inputs may contain sensitive records; keep them out of Git.
 data/raw/
+
+# MeDAL pilot downloads and model outputs are local research artifacts.
+datasets/research/medal/*.jsonl
+datasets/research/medal/*.manifest.json
+datasets/research/medal/*.manifest.json.tmp
+outputs/
+data/exports/

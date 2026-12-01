@@ -36,6 +36,7 @@ class AnnotationReadinessTests(unittest.TestCase):
         self.assertIn("Training readiness established: no", report)
         self.assertIn("does not grant permissions", report)
         self.assertIn("approved_reference_only", report)
+        self.assertIn("assignment task coverage is unspecified", report)
 
     def test_missing_documentation_is_not_ready(self):
         with tempfile.TemporaryDirectory() as temp_dir:

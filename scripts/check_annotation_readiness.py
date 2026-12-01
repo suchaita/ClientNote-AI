@@ -24,6 +24,17 @@ REQUIRED_DOCS = {
     "Task B schema": "schemas/task_b_v1.json",
     "Dataset validator": "scripts/validate_datasets.py",
     "Pilot dataset audit": "reports/dataset_validation_audit_2026-12-01.md",
+    "Milestone 8 assignment/readiness report": "reports/milestone_8_assignment_and_readiness.md",
+    "India abbreviation curation guide": "docs/india_abbreviation_curation.md",
+    "Independent submission test protocol": "docs/submission_test_set_protocol.md",
+    "Qwen teacher generation guide": "docs/task_b_qwen_generation.md",
+    "Evaluation protocol": "docs/milestone_8_evaluation_protocol.md",
+    "Versioned Qwen prompt": "prompts/task_b_simplify_translate_v1.0.0.txt",
+    "India abbreviation schema": "schemas/india_abbreviation_curation_v1.json",
+    "Submission test schema": "schemas/task_b_submission_test_v1.json",
+    "Qwen raw-attempt schema": "schemas/task_b_qwen_raw_v1.json",
+    "Qwen raw validator": "scripts/validate_task_b_qwen_raw.py",
+    "Gemma SFT exporter": "scripts/export_task_b_sft.py",
 }
 PILOTS = {
     "Task A abbreviation pilot": "datasets/generated/abbreviation_pilot.jsonl",
@@ -189,6 +200,22 @@ def audit_readiness(root: Path = ROOT) -> dict[str, Any]:
             if not passed: blockers.append(condition)
         task_readiness[label] = {"records": len(rows), "schema_valid": schema_valid, "provenance_complete": provenance, "source_approved": source_approved, "reviews_complete": reviews, "flags_resolved": flags_clear, "split_assigned": assigned, "training_eligible": bool(rows) and not blockers, "blockers": blockers}
 
+    india_path = root / "datasets/curation/india_abbreviations_v1.jsonl"
+    test_path = root / "data/evaluation/submission_test_task_b_v1.jsonl"
+    india_rows, test_rows = [], []
+    for target, destination in ((india_path, india_rows), (test_path, test_rows)):
+        if target.is_file():
+            for line in target.read_text(encoding="utf-8").splitlines():
+                if line.strip():
+                    try:
+                        value = json.loads(line)
+                        if isinstance(value, dict): destination.append(value)
+                    except json.JSONDecodeError:
+                        pass
+    india_unique = len({(str(row.get("abbreviation", "")).casefold(), str(row.get("verified_expansion", "")).casefold(), " ".join(str(row.get("context", "")).casefold().split())) for row in india_rows})
+    india_verified = sum(row.get("verification_status") in {"source_verified", "expert_verified"} and row.get("human_review_status") == "human_validated" for row in india_rows)
+    test_reviewed = sum(all(row.get(key) == "human_validated" for key in ("clinical_validation_status", "english_validation_status", "bengali_validation_status", "fact_inventory_status")) for row in test_rows)
+
     approved_training_sources = [
         item for item in decisions
         if item["decision"] == "approved" and item["training_permission"] == "approved"
@@ -220,6 +247,8 @@ def audit_readiness(root: Path = ROOT) -> dict[str, Any]:
         "docs": docs,
         "pilots": pilots,
         "task_readiness": task_readiness,
+        "india_collection": {"records": len(india_rows), "unique_curated_keys": india_unique, "verified_and_reviewed": india_verified, "target": 100, "target_met": india_unique >= 100 and india_verified >= 100},
+        "submission_test_set": {"records": len(test_rows), "target": 100, "fully_reviewed": test_reviewed, "target_met": len(test_rows) >= 100 and test_reviewed >= 100},
         "criteria": criteria,
         "training_ready": all(criteria.values()),
         "split_manifest": split_manifest.relative_to(root).as_posix(),
@@ -266,6 +295,8 @@ def render_report(result: dict[str, Any]) -> str:
     lines.extend(["", "### Candidate readiness by task", "", "Task B is the primary objective. Structural validity does not mean clinical validation or training approval.", "", "| Task | Records | Schema-valid | Provenance complete | Source approved | All reviews complete | No flags | Split-assigned | Training eligible | Blockers |", "|---|---:|---:|---:|---:|---:|---:|---:|---|---|"])
     for label, item in result.get("task_readiness", {}).items():
         lines.append(f"| {label} | {item['records']} | {item['schema_valid']} | {item['provenance_complete']} | {item['source_approved']} | {item['reviews_complete']} | {item['flags_resolved']} | {item.get('split_assigned', 0)} | {'yes' if item['training_eligible'] else '**no**'} | {', '.join(item['blockers']) or 'none'} |")
+    india, submission = result.get("india_collection", {}), result.get("submission_test_set", {})
+    lines.extend(["", "### Independent assignment dataset obligations", "", f"- Indian abbreviation collection: {india.get('records', 0)} records; {india.get('unique_curated_keys', 0)} distinct abbreviation/meaning/context keys; {india.get('verified_and_reviewed', 0)} source/expert verified and human-reviewed; target 100 met: **{'yes' if india.get('target_met') else 'no'}**.", f"- Separate submission test set (current Task B candidate; assignment task coverage is unspecified): {submission.get('records', 0)} records; {submission.get('fully_reviewed', 0)} fully reviewed; target 100 met: **{'yes' if submission.get('target_met') else 'no'}**. Do not claim this candidate satisfies the assignment test-set requirement until task coverage is confirmed or a documented cross-task design is adopted."])
     lines.extend(["", "### Training readiness criteria", "", "| Criterion | Met |", "|---|---|"])
     lines.extend(f"| {label} | {'yes' if met else '**not met**'} |" for label, met in result["criteria"].items())
     lines.extend([

@@ -106,7 +106,7 @@ def build_record(seed: dict[str, Any], context: str, model_id: str, index: int) 
 
 def write_jsonl(path: Path, rows: list[dict[str, Any]]) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
-    with path.open("w", encoding="utf-8", newline="\n") as stream:
+    with path.open("x", encoding="utf-8", newline="\n") as stream:
         for row in rows:
             stream.write(json.dumps(row, ensure_ascii=False) + "\n")
 
@@ -116,35 +116,33 @@ def main() -> int:
     parser.add_argument("--input", type=Path, required=True, help="Verified abbreviation seed JSONL")
     parser.add_argument("--output", type=Path, required=True, help="New generated JSONL output path")
     parser.add_argument("--model", default=DEFAULT_MODEL)
-    parser.add_argument("--generate", action="store_true", help="Load Qwen and generate examples")
+    parser.add_argument("--generate", action="store_true", help="Deprecated; exits until a source-rights and hardware gated Task A workflow is implemented")
     parser.add_argument("--limit", type=int, default=20)
     parser.add_argument("--temperature", type=float, default=0.2)
-    parser.add_argument("--overwrite", action="store_true", help="Allow replacing the output file")
     args = parser.parse_args()
 
-    if args.output.exists() and not args.overwrite:
-        parser.error(f"Output exists; choose another path or pass --overwrite: {args.output}")
+    if args.generate:
+        parser.error(
+            "Legacy Qwen generation is disabled because it lacks the current source-rights, "
+            "model-revision, and hardware gates. Task A has no replacement Qwen path yet; "
+            "curate only from verified, permission-cleared references and keep review pending."
+        )
+    if args.output.exists():
+        parser.error(f"Refusing to overwrite existing output; choose a new path: {args.output}")
     seeds = read_jsonl(args.input)
     if not seeds:
         parser.error("No verified abbreviation seeds found")
     if args.limit < 1:
         parser.error("--limit must be at least 1")
     tokenizer = model = None
-    if args.generate:
-        tokenizer, model = load_qwen(args.model)
-
     rows = []
     for index in range(args.limit):
         seed = seeds[index % len(seeds)]
-        if args.generate:
-            context = generate_context(tokenizer, model, seed, args.temperature)
-        else:
-            context = seed.get("pilot_context")
-            if not context:
-                parser.error("Without --generate, every seed needs a pilot_context")
-        rows.append(build_record(seed, context, args.model if args.generate else "none", index + 1))
-        if not args.generate:
-            rows[-1]["generation"] = {"method": "seed_pilot", "model": None}
+        context = seed.get("pilot_context")
+        if not context:
+            parser.error("Without --generate, every seed needs a pilot_context")
+        rows.append(build_record(seed, context, "none", index + 1))
+        rows[-1]["generation"] = {"method": "seed_pilot", "model": None}
     write_jsonl(args.output, rows)
     print(f"Wrote {len(rows)} pending-review examples to {args.output}")
     return 0

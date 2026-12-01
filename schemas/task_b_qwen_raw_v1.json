@@ -1,0 +1,29 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://clinicalnote-ai.invalid/schemas/task-b-qwen-raw/1.0.0",
+  "title": "Unreviewed Task B Qwen generation attempt",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "attempt_id", "source_record_id", "task", "text_type", "source_text", "source", "source_permission_status", "qwen_processing_permission", "translation_permission", "permission_evidence", "generation", "raw_response", "parsed_output", "automated_warnings", "error_message", "generation_status", "review_statuses", "created_at"],
+  "properties": {
+    "schema_version": {"const": "1.0.0"},
+    "attempt_id": {"type": "string", "minLength": 1},
+    "source_record_id": {"type": "string", "minLength": 1},
+    "task": {"const": "medical_text_simplification"},
+    "text_type": {"enum": ["surgical_report", "postoperative_instruction", "discharge_summary", "discharge_instruction"]},
+    "source_text": {"type": "string", "minLength": 1},
+    "source": {"type": "object"},
+    "source_permission_status": {"const": "approved"},
+    "qwen_processing_permission": {"const": "approved"},
+    "translation_permission": {"const": "approved"},
+    "permission_evidence": {"type": "string", "minLength": 1},
+    "generation": {"type": "object"},
+    "raw_response": {"type": ["string", "null"]},
+    "parsed_output": {"type": ["object", "null"]},
+    "automated_warnings": {"type": "array", "items": {"type": "string"}},
+    "error_message": {"type": ["string", "null"]},
+    "generation_status": {"enum": ["draft_generated", "generation_failed"]},
+    "review_statuses": {"type": "object", "additionalProperties": false, "required": ["clinical", "simple_english", "bengali"], "properties": {"clinical": {"const": "pending_human_validation"}, "simple_english": {"const": "pending_human_validation"}, "bengali": {"const": "pending_human_validation"}}},
+    "created_at": {"type": "string", "minLength": 1}
+  }
+}

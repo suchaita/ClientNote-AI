@@ -1,0 +1,8 @@
+# Colab-only Task B Gemma 4 QLoRA stack. No model or data is downloaded by pip.
+# Pin exact versions after a real Colab run for a fully reproducible artifact.
+transformers>=5.10.1
+peft>=0.19.0
+accelerate>=1.0.0
+datasets>=3.0.0
+bitsandbytes>=0.45.0
+tensorboard>=2.18.0

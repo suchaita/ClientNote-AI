@@ -1,0 +1,27 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://clinicalnote-ai.invalid/schemas/india-abbreviation-curation/1.0.0",
+  "title": "ClinicalNote AI India-focused abbreviation curation record",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "example_id", "task", "abbreviation", "verified_expansion", "context", "clinical_category", "india_usage_basis", "alternative_meanings", "context_provenance", "source_references", "verification_status", "human_review_status", "ambiguity_flags", "notes"],
+  "properties": {
+    "schema_version": {"const": "1.0.0"},
+    "example_id": {"type": "string", "minLength": 1},
+    "task": {"const": "india_abbreviation_curation"},
+    "abbreviation": {"type": "string", "minLength": 1},
+    "verified_expansion": {"type": ["string", "null"]},
+    "context": {"type": "string", "minLength": 1},
+    "clinical_category": {"type": "string", "minLength": 1},
+    "india_usage_basis": {"type": "string", "minLength": 1},
+    "alternative_meanings": {"type": "array", "items": {"type": "object", "additionalProperties": false, "required": ["meaning", "source_reference_ids"], "properties": {"meaning": {"type": "string", "minLength": 1}, "source_reference_ids": {"type": "array", "items": {"type": "string", "minLength": 1}}}}},
+    "context_provenance": {"enum": ["public_source_excerpt", "project_authored_synthetic", "expert_authored_deidentified", "unknown"]},
+    "source_references": {"type": "array", "items": {"type": "object", "additionalProperties": false, "required": ["reference_id", "title", "publisher", "url", "version_or_date", "access_date", "locator", "license_or_terms", "reuse_status"], "properties": {"reference_id": {"type": "string", "minLength": 1}, "title": {"type": "string", "minLength": 1}, "publisher": {"type": "string", "minLength": 1}, "url": {"type": ["string", "null"]}, "version_or_date": {"type": ["string", "null"]}, "access_date": {"type": ["string", "null"]}, "locator": {"type": ["string", "null"]}, "license_or_terms": {"type": "string", "minLength": 1}, "reuse_status": {"enum": ["permitted", "permission_required", "unknown", "prohibited", "pending_verification"]}}}},
+    "verification_status": {"enum": ["pending_source_check", "source_verified", "expert_verified", "ambiguous", "unverified", "rejected"]},
+    "human_review_status": {"enum": ["pending_human_validation", "human_validated", "needs_correction", "blocked_source_issue", "rejected"]},
+    "ambiguity_flags": {"type": "array", "items": {"type": "string"}},
+    "notes": {"type": "array", "items": {"type": "string"}},
+    "reviewer_role": {"type": ["string", "null"]},
+    "reviewed_at": {"type": ["string", "null"]}
+  }
+}

@@ -1,0 +1,32 @@
+# Template only. The exporter must produce a non-empty rights-cleared split
+# before a training script may consume it. No training is started by this file.
+dataset:
+  format: chat_jsonl
+  task: medical_text_simplification
+  train_path: data/exports/task_b_train_sft.jsonl
+  validation_path: data/exports/task_b_validation_sft.jsonl
+  held_out_test_path: data/evaluation/submission_test_task_b_v1.jsonl
+  require_approved_source: true
+  require_all_human_reviews: true
+  reject_issue_flags: true
+model:
+  model_id: google/gemma-4-E2B-it
+  revision: null # Pin exact commit after access/license review; do not use main in a reproducible run.
+  trust_remote_code: false
+  quantization: 4bit
+  peft_method: lora
+  target_modules: [] # Resolve against the exact architecture only after compatibility test.
+  rank: 8
+  alpha: 16
+  dropout: 0.05
+training:
+  enabled: false
+  seed: 2026
+  learning_rate: 0.0001
+  epochs: 1
+  per_device_train_batch_size: 1
+  gradient_accumulation_steps: 8
+  max_seq_length: 2048
+  gradient_checkpointing: true
+  output_dir: outputs/gemma_task_b_lora
+  max_steps: 0 # Must be explicitly changed in a separately approved training milestone.

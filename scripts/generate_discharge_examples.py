@@ -117,7 +117,7 @@ def build_record(seed: dict[str, Any], english: str, bengali: str, model_id: str
 
 def write_jsonl(path: Path, rows: list[dict[str, Any]]) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
-    with path.open("w", encoding="utf-8", newline="\n") as stream:
+    with path.open("x", encoding="utf-8", newline="\n") as stream:
         for row in rows:
             stream.write(json.dumps(row, ensure_ascii=False) + "\n")
 
@@ -127,35 +127,33 @@ def main() -> int:
     parser.add_argument("--input", type=Path, required=True, help="Source discharge instructions JSONL")
     parser.add_argument("--output", type=Path, required=True, help="New generated JSONL output path")
     parser.add_argument("--model", default=DEFAULT_MODEL)
-    parser.add_argument("--generate", action="store_true", help="Load Qwen and generate drafts")
+    parser.add_argument("--generate", action="store_true", help="Deprecated; use the permission-gated Task B Qwen workflow instead")
     parser.add_argument("--limit", type=int, default=20)
-    parser.add_argument("--overwrite", action="store_true", help="Allow replacing the output file")
     args = parser.parse_args()
 
-    if args.output.exists() and not args.overwrite:
-        parser.error(f"Output exists; choose another path or pass --overwrite: {args.output}")
+    if args.generate:
+        parser.error(
+            "Legacy Qwen generation is disabled because it lacks the current source-rights, "
+            "model-revision, and hardware gates. Use scripts/generate_task_b_qwen.py only "
+            "after its source approval and hardware requirements are satisfied."
+        )
+    if args.output.exists():
+        parser.error(f"Refusing to overwrite existing output; choose a new path: {args.output}")
     seeds = read_jsonl(args.input)
     if not seeds:
         parser.error("No discharge instructions found")
     if args.limit < 1:
         parser.error("--limit must be at least 1")
     tokenizer = model = None
-    if args.generate:
-        tokenizer, model = load_qwen(args.model)
-
     rows = []
     for index in range(args.limit):
         seed = seeds[index % len(seeds)]
-        if args.generate:
-            english, bengali = generate_pair(tokenizer, model, seed["source_instruction"])
-        else:
-            if "pilot_simple_english" not in seed or "pilot_bengali" not in seed:
-                parser.error("Without --generate, every seed needs pilot_simple_english and pilot_bengali")
-            english, bengali = seed["pilot_simple_english"], seed["pilot_bengali"]
+        if "pilot_simple_english" not in seed or "pilot_bengali" not in seed:
+            parser.error("Without --generate, every seed needs pilot_simple_english and pilot_bengali")
+        english, bengali = seed["pilot_simple_english"], seed["pilot_bengali"]
         require_same_number_strings(seed["source_instruction"], english, bengali)
-        record = build_record(seed, english, bengali, args.model if args.generate else "none")
-        if not args.generate:
-            record["generation"] = {"method": "curated_pilot", "model": None}
+        record = build_record(seed, english, bengali, "none")
+        record["generation"] = {"method": "curated_pilot", "model": None}
         record["example_id"] = f"discharge-gen-{seed['seed_id']}-{index + 1:03d}"
         rows.append(record)
     write_jsonl(args.output, rows)
