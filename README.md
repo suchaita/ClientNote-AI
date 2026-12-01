@@ -91,3 +91,29 @@ It prints source decisions, documentation coverage, and pilot review statuses;
 it exits non-zero while training readiness is not established. No current
 record is training-approved. The checker does not approve sources or records
 and does not establish clinical safety.
+
+## Milestone 7: migrate and audit candidates (no model calls)
+
+The migration and fixture scripts only prepare candidate records. They do not
+call Qwen, approve examples, or create a training export. They refuse to
+overwrite an existing output. Task B fixtures contain placeholders only; they
+are not patient instructions or clinically validated examples.
+
+From the repository root, run each command once (or specify new output paths):
+
+```powershell
+python scripts/migrate_pilot_datasets.py
+python scripts/build_synthetic_development_fixtures.py
+python scripts/validate_datasets.py `
+  --task-a data/candidates/task_a_v1_migrated.jsonl `
+  --task-b data/candidates/task_b_v1_migrated.jsonl `
+  --task-b data/development_fixtures/task_b_synthetic_development_v1.jsonl
+python scripts/prepare_dataset_splits.py --include-development-fixtures
+python scripts/check_annotation_readiness.py
+```
+
+The split command writes an audit manifest only. It assigns records only after
+schema, source permission, human review, and annotation flags meet the gates;
+the current candidates correctly receive no assignments. Review the Milestone
+7 audit reports and manual review queue before any later corrections or model
+training.

@@ -19,6 +19,8 @@
 | `ref-icd10-who` | `approved_reference_only` | No | No copied evaluation items | Yes, narrowly: human lookup in WHO's Version 2019 browser | No copying/translating classification strings into outputs without applicable licence/permission | No | No | WHO retains ICD-10 rights and provides licensing routes. The exact licence for the specific copied code/text and any product use must be verified before inclusion. Do not confuse ICD-10 terms with ICD-11's separate licence. |
 | `ref-nlm-pubmed-terms` | `pending_verification` | No | No | Rights-screening reference only | No | No | No | NLM states it does not own PubMed abstracts and that article rights may remain with publishers/authors; obtain item-level clearance/legal review for reproduction, redistribution, or commercial use. |
 | `ref-mohfw-mdds-seed-link` | `blocked` | No | No | No clinical authority use | No | No | No | The exact URL cited by current seeds returned HTTP 404. Title/version/status/terms cannot be checked. Preserve the old source reference; any replacement requires a new source ID and documented supersession. |
+| `src-project-authored-synthetic-pilot` | `conditional` | No, unresolved | No, pending review | Internal provenance label only; not an external clinical authority | Not established | No | No | Existing pilot says project-authored synthetic; no independent rights/review evidence is recorded. Keep pending and out of training. |
+| `src-project-authored-synthetic-fixtures-m7` | `conditional` | No, unresolved | No, pending review | Placeholder-only software test/annotation fixtures | Not established | No | No | Milestone 7 templates contain bracketed slots, not clinical values or patient advice. Reuse status remains unknown. |
 
 ## Rights by activity
 
@@ -38,6 +40,8 @@
 | `ref-icd10-who` | Licence routes exist; specific commercial licence must be secured as applicable | Modification/adaptation requires applicable WHO permission/licence | Translation/localization needs WHO authorization/licence | No explicit training permission verified | Only as allowed under applicable WHO ICD-10 licence | WHO copyright/attribution applies; this is ICD-10, not ICD-11. |
 | `ref-nlm-pubmed-terms` | No general clearance; underlying copyright controls | Underlying copyright controls | Underlying copyright controls | No explicit permission | Underlying copyright controls; NLM does not own PubMed abstracts | Rights-screening reference, not a data source. |
 | `ref-mohfw-mdds-seed-link` | Unknown | Unknown | Unknown | No | No | Recorded URL returns 404; no licence or content was verified. |
+| `src-project-authored-synthetic-pilot` | Internal authorship is not a licence decision | Not assessed | Not assessed | No | No | Authorship attribution does not resolve reuse, clinical or translation review. |
+| `src-project-authored-synthetic-fixtures-m7` | Not asserted | Not assessed | Not assessed | No | No | Placeholder-only development material; permission remains unknown. |
 
 ## How to read the matrix
 

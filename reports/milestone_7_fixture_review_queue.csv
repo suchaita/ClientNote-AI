@@ -1,0 +1,11 @@
+task,example_id,review_area,priority,status,reason
+Task B,taskb-m7-surgical_report_fixture,fixture suitability and language,non-blocking,pending_human_validation,Placeholder-only software fixture; confirm wording remains clearly non-clinical before reuse in software tests or annotation demos.
+Task B,taskb-m7-postoperative_care_fixture,fixture suitability and language,non-blocking,pending_human_validation,Placeholder-only software fixture; no actual care instruction supplied.
+Task B,taskb-m7-discharge_summary_fixture,fixture suitability and language,non-blocking,pending_human_validation,Placeholder-only software fixture; no diagnosis or discharge status supplied.
+Task B,taskb-m7-medication_fields_fixture,fixture suitability and language,non-blocking,pending_human_validation,Placeholder-only fixture; no medicine, dose, unit, route, frequency, or duration value supplied.
+Task B,taskb-m7-warning_fields_fixture,fixture suitability and language,non-blocking,pending_human_validation,Placeholder-only fixture; no warning sign, emergency action, or threshold supplied.
+Task B,taskb-m7-follow_up_fixture,fixture suitability and language,non-blocking,pending_human_validation,Placeholder-only fixture; no follow-up date, time, or location supplied.
+Task B,taskb-m7-wound_care_fixture,fixture suitability and language,non-blocking,pending_human_validation,Placeholder-only fixture; no wound-care recommendation supplied.
+Task B,taskb-m7-activity_restriction_fixture,fixture suitability and language,non-blocking,pending_human_validation,Placeholder-only fixture; no activity or restriction supplied.
+Task B,taskb-m7-diet_fields_fixture,fixture suitability and language,non-blocking,pending_human_validation,Placeholder-only fixture; no diet advice supplied.
+Task B,taskb-m7-terminology_fixture,fixture suitability and language,non-blocking,pending_human_validation,Placeholder-only fixture; no medical term or meaning supplied.

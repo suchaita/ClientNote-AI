@@ -287,6 +287,7 @@ def _check_b(record: dict[str, Any], path: Path, add) -> None:
     fact_categories: set[str] = set()
     fact_ids: set[str] = set()
     covered_spans: list[tuple[int, int]] = []
+    output_fact_checks: list[tuple[str, str]] = []
     if isinstance(facts, list) and isinstance(text, str):
         for index, fact in enumerate(facts):
             if not isinstance(fact, dict):
@@ -311,12 +312,21 @@ def _check_b(record: dict[str, Any], path: Path, add) -> None:
                 add("error", "invalid_span", f"critical_clinical_facts[{index}].source_span.text does not match source_text", example_id)
             else:
                 covered_spans.append((start, end))
+                required_outputs = fact.get("required_in_outputs", [])
+                value = fact.get("canonical_value") or span_text
+                if isinstance(value, str) and isinstance(required_outputs, list):
+                    output_fact_checks.extend((target, value) for target in required_outputs if target in {"simple_english", "bengali"})
 
         uncovered_numbers = [m.group(0) for m in NUMBER_RE.finditer(text) if not any(a <= m.start() and b >= m.end() for a, b in covered_spans)]
         if uncovered_numbers:
             add("warning", "possible_missing_fact", f"Numeric source tokens are not covered by fact spans: {uncovered_numbers}; heuristic only", example_id)
         if NEGATION_RE.search(text) and not (fact_categories & {"negation", "restriction"}):
             add("warning", "possible_missing_fact", "Source contains an English negation/restriction cue without a negation or restriction fact; heuristic only", example_id)
+
+    for output_key, expected in output_fact_checks:
+        output = record.get(output_key)
+        if isinstance(output, str) and output.strip() and expected.casefold() not in output.casefold():
+            add("warning", "possible_fact_omission", f"Fact value {expected!r} is not found verbatim in {output_key}; translation/normalization may explain this, so human comparison is required", example_id)
 
     statuses = [record.get("clinical_validation_status"), record.get("english_validation_status"), record.get("bengali_validation_status"), record.get("fact_inventory_status")]
     outputs = [record.get("simple_english"), record.get("bengali")]

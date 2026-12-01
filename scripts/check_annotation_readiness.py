@@ -132,7 +132,62 @@ def audit_readiness(root: Path = ROOT) -> dict[str, Any]:
     decisions = parse_decisions(registry_text)
     docs = {label: (root / relative).is_file() for label, relative in REQUIRED_DOCS.items()}
     pilots = {label: summarize_pilot(root / relative) for label, relative in PILOTS.items()}
-    split_manifest = root / "datasets/processed/split_manifest_v1.jsonl"
+    split_manifest = root / "data/splits/milestone_7_split_manifest_v1.jsonl"
+
+    # Candidate readiness is task-specific and read-only. Schema validity is
+    # evaluated independently from permissions, review, flags and split status.
+    sys.path.insert(0, str(root / "scripts"))
+    import validate_datasets
+    candidates = {
+        "Task A — abbreviation resolution": ([root / "data/candidates/task_a_v1_migrated.jsonl"], "task-a"),
+        "Task B — simplification (PRIMARY)": ([root / "data/candidates/task_b_v1_migrated.jsonl", root / "data/development_fixtures/task_b_synthetic_development_v1.jsonl"], "task-b"),
+    }
+    task_readiness: dict[str, dict[str, Any]] = {}
+    for label, (paths, kind) in candidates.items():
+        existing_paths = [path for path in paths if path.is_file()]
+        if not existing_paths:
+            task_readiness[label] = {"records": 0, "schema_valid": 0, "provenance_complete": 0, "reviews_complete": 0, "flags_resolved": 0, "training_eligible": False, "blockers": ["candidate_file_missing"]}
+            continue
+        audit = validate_datasets.audit_files([(path, kind) for path in existing_paths])
+        errors_by_id: dict[str, bool] = {}
+        for finding in audit.findings:
+            if finding.severity == "error" and finding.example_id:
+                errors_by_id[finding.example_id] = True
+        rows = []
+        for path in existing_paths:
+            for line in path.read_text(encoding="utf-8").splitlines():
+                if line.strip():
+                    try:
+                        value = json.loads(line)
+                        if isinstance(value, dict): rows.append(value)
+                    except json.JSONDecodeError:
+                        pass
+        schema_valid = sum(not errors_by_id.get(row.get("example_id", ""), False) for row in rows)
+        provenance = sum(bool(row.get("source")) and all(isinstance(s, dict) and s.get("source_id") and s.get("title") and s.get("publisher") and s.get("license_or_terms") for s in row.get("source", [])) for row in rows)
+        source_approved = sum(bool(row.get("source")) and all(
+            isinstance(s, dict) and s.get("reuse_status") == "permitted"
+            and next((d["decision"] == "approved" and d["training_permission"] == "approved" for d in decisions if d["source_id"] == s.get("source_id")), False)
+            for s in row.get("source", [])
+        ) for row in rows)
+        if kind == "task-a":
+            reviews = sum(row.get("validation_status") == "human_validated" and bool((row.get("review") or {}).get("reviewer_role")) and bool((row.get("review") or {}).get("reviewed_at")) for row in rows)
+        else:
+            status_keys = ("clinical_validation_status", "english_validation_status", "bengali_validation_status", "fact_inventory_status")
+            reviews = sum(all(row.get(key) == "human_validated" for key in status_keys) and all((row.get("review") or {}).get(key) for key in ("clinical_reviewer_role", "english_reviewer_role", "bengali_reviewer_role", "reviewed_at")) for row in rows)
+        flags_clear = sum(not row.get("issue_flags") and (kind != "task-a" or row.get("resolution_status") == "resolved") for row in rows)
+        manifest_rows = []
+        if split_manifest.is_file():
+            for line in split_manifest.read_text(encoding="utf-8").splitlines():
+                try:
+                    item = json.loads(line)
+                    if item.get("task") == kind: manifest_rows.append(item)
+                except (json.JSONDecodeError, AttributeError):
+                    pass
+        assigned = sum(item.get("eligibility_status") == "assigned" and item.get("split") in {"train", "validation", "test"} for item in manifest_rows)
+        blockers = []
+        for condition, passed in (("schema_validity", schema_valid == len(rows) and bool(rows)), ("complete_provenance", provenance == len(rows) and bool(rows)), ("source_training_permission", source_approved == len(rows) and bool(rows)), ("independent_human_reviews", reviews == len(rows) and bool(rows)), ("resolved_issue_flags", flags_clear == len(rows) and bool(rows)), ("valid_split_assignment", assigned == len(rows) and bool(rows))):
+            if not passed: blockers.append(condition)
+        task_readiness[label] = {"records": len(rows), "schema_valid": schema_valid, "provenance_complete": provenance, "source_approved": source_approved, "reviews_complete": reviews, "flags_resolved": flags_clear, "split_assigned": assigned, "training_eligible": bool(rows) and not blockers, "blockers": blockers}
 
     approved_training_sources = [
         item for item in decisions
@@ -164,6 +219,7 @@ def audit_readiness(root: Path = ROOT) -> dict[str, Any]:
         "decisions": decisions,
         "docs": docs,
         "pilots": pilots,
+        "task_readiness": task_readiness,
         "criteria": criteria,
         "training_ready": all(criteria.values()),
         "split_manifest": split_manifest.relative_to(root).as_posix(),
@@ -207,6 +263,9 @@ def render_report(result: dict[str, Any]) -> str:
         else:
             pending = {key: value for key, value in summary["statuses"].items() if key != "human_validated"}
             lines.append(f"- **{label}:** {summary['records']} records; {summary['schema_v1_records']} have `schema_version=1.0.0`; {summary['provenance_complete_records']} have required source metadata and `reuse_status=permitted`; {summary['issue_free_records']} have no issue flags; {summary['human_review_metadata_complete_records']} have reviewer roles/dates; statuses: `{summary['statuses']}`; non-human-validated/pending status counts: `{pending}`.")
+    lines.extend(["", "### Candidate readiness by task", "", "Task B is the primary objective. Structural validity does not mean clinical validation or training approval.", "", "| Task | Records | Schema-valid | Provenance complete | Source approved | All reviews complete | No flags | Split-assigned | Training eligible | Blockers |", "|---|---:|---:|---:|---:|---:|---:|---:|---|---|"])
+    for label, item in result.get("task_readiness", {}).items():
+        lines.append(f"| {label} | {item['records']} | {item['schema_valid']} | {item['provenance_complete']} | {item['source_approved']} | {item['reviews_complete']} | {item['flags_resolved']} | {item.get('split_assigned', 0)} | {'yes' if item['training_eligible'] else '**no**'} | {', '.join(item['blockers']) or 'none'} |")
     lines.extend(["", "### Training readiness criteria", "", "| Criterion | Met |", "|---|---|"])
     lines.extend(f"| {label} | {'yes' if met else '**not met**'} |" for label, met in result["criteria"].items())
     lines.extend([

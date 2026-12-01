@@ -67,6 +67,8 @@ This dated supplement preserves all source IDs and the Milestone 5A entries abov
 | `ref-icd10-who` | `approved_reference_only` | `not_approved` | Human lookup only in WHO ICD-10 Version 2019 browser; copying/translation of classification text requires checking the applicable ICD-10 licence. |
 | `ref-nlm-pubmed-terms` | `pending_verification` | `not_approved` | Rights-screening reference only. NLM states it does not own PubMed abstracts; article rights remain with publisher/author where applicable. |
 | `ref-mohfw-mdds-seed-link` | `blocked` | `blocked` | Exact seed URL returned 404 on 2026-12-01; document version, authority, and terms cannot be verified. Preserve the historical ID; do not silently replace it. |
+| `src-project-authored-synthetic-pilot` | `conditional` | `unresolved` | Existing pilot labels its examples project-authored synthetic; that is provenance attribution only and does not establish reuse or training permission. All clinical/language review remains pending. |
+| `src-project-authored-synthetic-fixtures-m7` | `conditional` | `unresolved` | Milestone 7 templates are placeholder-only software fixtures; no external authority or clinical fact is asserted. Reuse status remains unknown and they are excluded from training. |
 
 ### Rights review details
 
