@@ -2,7 +2,7 @@
 
 **Schema:** `schemas/india_abbreviation_curation_v1.json` (separate from the Task A MeDAL/training schema).  
 **File:** `datasets/curation/india_abbreviations_v1.jsonl`  
-**Current status:** empty; zero of the required 100 entries are sourced, verified, or reviewed.
+**Current status:** `datasets/curation/india_abbreviations_v1.jsonl` contains 100 project-authored, reference-checked draft entries across 22 abbreviation forms. All are pending independent clinical review and source-rights confirmation; zero are evaluation-ready or training-eligible. See `datasets/curation/india_abbreviations_annotation_notes.md` and `datasets/curation/india_abbreviations_reference_register.md`.
 
 ## What counts as one independent item
 

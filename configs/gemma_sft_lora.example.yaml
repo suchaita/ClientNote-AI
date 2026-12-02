@@ -10,12 +10,12 @@ dataset:
   require_all_human_reviews: true
   reject_issue_flags: true
 model:
-  model_id: google/gemma-4-E2B-it
+  model_id: Qwen/Qwen2.5-1.5B-Instruct
   revision: null # Pin exact commit after access/license review; do not use main in a reproducible run.
   trust_remote_code: false
   quantization: 4bit
   peft_method: lora
-  target_modules: [] # Resolve against the exact architecture only after compatibility test.
+  target_modules: ["q_proj", "k_proj", "v_proj", "o_proj", "gate_proj", "up_proj", "down_proj"]
   rank: 8
   alpha: 16
   dropout: 0.05

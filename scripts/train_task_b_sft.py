@@ -29,7 +29,7 @@ def main() -> int:
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("--train", type=Path, default=Path("data/exports/task_b_train_sft.jsonl"))
     p.add_argument("--validation", type=Path, default=Path("data/exports/task_b_validation_sft.jsonl"))
-    p.add_argument("--model", default="google/gemma-4-E2B-it")
+    p.add_argument("--model", default="Qwen/Qwen2.5-1.5B-Instruct")
     p.add_argument("--revision", required=True, help="Pinned model commit hash")
     p.add_argument("--output", type=Path, default=Path("outputs/gemma_task_b_lora"))
     p.add_argument("--max-steps", type=int, default=100)
@@ -49,7 +49,7 @@ def main() -> int:
         import torch
         from datasets import Dataset
         from peft import LoraConfig, get_peft_model, prepare_model_for_kbit_training
-        from transformers import (AutoModelForMultimodalLM, AutoProcessor, BitsAndBytesConfig,
+        from transformers import (AutoModelForCausalLM, AutoTokenizer, BitsAndBytesConfig,
                                   DataCollatorForSeq2Seq, Trainer, TrainingArguments)
     except ImportError as exc:
         p.error(f"Install the Colab training dependencies first: {exc}")
@@ -61,23 +61,22 @@ def main() -> int:
         print(f"GPU: {device_name}, {vram_gib:.1f} GiB. This run targets a free-Colab-sized GPU; still record measured peak usage.")
     print(f"Preflight: {len(train_rows)} train, {len(valid_rows)} validation; model={args.model}@{args.revision}; GPU={device_name} ({vram_gib:.2f} GiB)")
 
-    processor = AutoProcessor.from_pretrained(args.model, revision=args.revision)
-    tokenizer = processor.tokenizer
+    tokenizer = AutoTokenizer.from_pretrained(args.model, revision=args.revision, trust_remote_code=False)
     if tokenizer.pad_token is None:
         tokenizer.pad_token = tokenizer.eos_token
     quant = BitsAndBytesConfig(load_in_4bit=True, bnb_4bit_quant_type="nf4", bnb_4bit_use_double_quant=True, bnb_4bit_compute_dtype=torch.float16)
-    model = AutoModelForMultimodalLM.from_pretrained(args.model, revision=args.revision, quantization_config=quant, device_map="auto", torch_dtype=torch.float16)
+    model = AutoModelForCausalLM.from_pretrained(args.model, revision=args.revision, quantization_config=quant, device_map="auto", torch_dtype=torch.float16, trust_remote_code=False)
     model.config.use_cache = False
     model = prepare_model_for_kbit_training(model, use_gradient_checkpointing=True)
     target_modules = ["q_proj", "k_proj", "v_proj", "o_proj", "gate_proj", "up_proj", "down_proj"]
-    model = get_peft_model(model, LoraConfig(r=8, lora_alpha=16, lora_dropout=0.05, bias="none", task_type="CAUSAL_LM", target_modules=target_modules, exclude_modules=r"model\.(vision_tower|audio_tower)\..*"))
+    model = get_peft_model(model, LoraConfig(r=8, lora_alpha=16, lora_dropout=0.05, bias="none", task_type="CAUSAL_LM", target_modules=target_modules))
 
     def encode(row: dict[str, Any]) -> dict[str, Any]:
         messages = row["messages"]
         if not messages or any(m.get("role") not in {"user", "assistant", "system"} for m in messages):
             raise ValueError("Invalid chat messages")
-        prompt_ids = tokenizer.apply_chat_template(messages[:-1], tokenize=True, add_generation_prompt=True, enable_thinking=False)
-        full_ids = tokenizer.apply_chat_template(messages, tokenize=True, add_generation_prompt=False, enable_thinking=False)
+        prompt_ids = tokenizer.apply_chat_template(messages[:-1], tokenize=True, add_generation_prompt=True)
+        full_ids = tokenizer.apply_chat_template(messages, tokenize=True, add_generation_prompt=False)
         if full_ids[:len(prompt_ids)] != prompt_ids:
             raise ValueError("Tokenizer chat template does not preserve prompt prefix; refusing incorrect label masking")
         full_ids = full_ids[:2048]
@@ -97,7 +96,7 @@ def main() -> int:
     trainer = Trainer(model=model, args=targs, train_dataset=train_ds, eval_dataset=valid_ds, data_collator=collator)
     trainer.train(resume_from_checkpoint=True if any(args.output.glob("checkpoint-*")) else None)
     trainer.save_model(str(args.output / "adapter"))
-    processor.save_pretrained(str(args.output / "adapter"))
+    tokenizer.save_pretrained(str(args.output / "adapter"))
     metrics = trainer.evaluate()
     metrics["peak_gpu_memory_gib"] = round(torch.cuda.max_memory_allocated() / 1024**3, 3)
     metrics["saved_adapter_bytes"] = sum(path.stat().st_size for path in (args.output / "adapter").rglob("*") if path.is_file())

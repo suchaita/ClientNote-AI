@@ -1,0 +1,30 @@
+{
+  "dataset_dir_env": "CLINICALNOTE_MEDAL_DIR",
+  "splits": {"train": "train.csv", "validation": "validation.csv", "test": "test.csv"},
+  "columns": {"text": "text", "abbreviation": "abbreviation", "label": "label"},
+  "model": {
+    "id": "Qwen/Qwen2.5-0.5B-Instruct",
+    "local_path_env": "CLINICALNOTE_MEDAL_MODEL_DIR",
+    "max_parameters_recommended": 1500000000,
+    "quantization": "4bit",
+    "trust_remote_code": false
+  },
+  "training": {
+    "seed": 42,
+    "learning_rate": 0.0002,
+    "epochs": 1,
+    "per_device_train_batch_size": 1,
+    "gradient_accumulation_steps": 8,
+    "max_length": 768,
+    "gradient_checkpointing": true,
+    "lora_rank": 8,
+    "lora_alpha": 16,
+    "output_dir": "outputs/medal_qwen05_lora",
+    "enabled": false
+  },
+  "safety": {
+    "requires_data_rights_confirmation": true,
+    "offline_only": true,
+    "test_used_once_after_training": true
+  }
+}

@@ -19,3 +19,18 @@ datasets/research/medal/*.manifest.json
 datasets/research/medal/*.manifest.json.tmp
 outputs/
 data/exports/
+# MeDAL raw, extracted, cleaned, and transfer artifacts stay outside Git.
+**/MeDAL/raw/
+**/MeDAL/extracted/
+**/MeDAL/cleaned/
+**/medal_raw/
+**/medal_cleaned/
+**/cleaned_medal.zip
+datasets/research/medal/*.csv
+datasets/research/medal/*.zip
+
+# MeDAL source/output trees and temporary disk-backed indexes
+datasets/original/
+datasets/processed/
+medal_seen_*.sqlite
+medal_leakage_*.sqlite

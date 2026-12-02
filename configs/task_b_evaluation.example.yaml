@@ -1,7 +1,7 @@
 # Template only. Evaluation must use the sealed, independent test set.
 task: medical_text_simplification
 test_path: data/evaluation/submission_test_task_b_v1.jsonl
-student_model_id: google/gemma-4-E2B-it
+student_model_id: Qwen/Qwen2.5-1.5B-Instruct
 student_revision: null
 open_teacher_model_id: Qwen/Qwen2.5-7B-Instruct
 open_teacher_revision: null

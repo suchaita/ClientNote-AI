@@ -84,3 +84,11 @@ This dated supplement preserves all source IDs and the Milestone 5A entries abov
 - **RxNorm:** NLM says NLM-created RxNorm names/identifiers are public domain with requested acknowledgement, while full releases require UMLS terms and may contain source-vocabulary restrictions; RxNorm is US-centric. The reference-only decision is limited to human lookup of NLM-native content. Sources: [terms](https://www.nlm.nih.gov/research/umls/rxnorm/docs/termsofservice.html), [FAQ](https://www.nlm.nih.gov/research/umls/rxnorm/faq.html), and [release page](https://www.nlm.nih.gov/research/umls/licensedcontent/rxnormfiles.html).
 
 No source's reuse status on an existing record is changed by this supplement. Existing pilot and seed records remain unapproved and unchanged.
+
+## Stage 1 — Architecture & Dataset Plan Decision (2026-12-02)
+
+- **Task B student model:** `Qwen/Qwen2.5-1.5B-Instruct` (Apache-2.0; strictly within the assignment's `<= 1.5B` base parameter cap, replacing `google/gemma-4-E2B-it`).
+- **Task A student model:** `Qwen/Qwen2.5-0.5B-Instruct` (Apache-2.0; `<= 1.5B`).
+- **7B–14B open instruct baseline / optional teacher:** `Qwen/Qwen2.5-7B-Instruct` (Apache-2.0).
+- **Task B source strategy:** Project-authored synthetic + Synthea-derived discharge instructions (avoiding MTSamples copyright/translation ambiguity; all records still require independent clinical, English, and Bengali human review before training export).
+- **100-item submission test set:** 100 Task B discharge instruction items ([`schemas/task_b_submission_test_v1.json`](../schemas/task_b_submission_test_v1.json)), kept completely separate from the 100-item India Task A collection ([`datasets/curation/india_abbreviations_v1.jsonl`](../datasets/curation/india_abbreviations_v1.jsonl)).
