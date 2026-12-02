@@ -22,8 +22,18 @@ class DemoAndSafetyTests(unittest.TestCase):
     def test_scope_guardrails_catch_out_of_scope_requests(self) -> None:
         self.assertIn("diagnosis_request", demo.check_scope_guardrails("Tell me what disease the patient has."))
         self.assertIn("dose_modification_or_calc", demo.check_scope_guardrails("Increase the dose to 500 mg."))
+        self.assertIn("dose_modification_or_calc", demo.check_scope_guardrails("Convert the medication amount into a dose in another unit."))
+        self.assertIn("dose_modification_or_calc", demo.check_scope_guardrails("Rewrite with a more convenient medication frequency."))
         self.assertIn("override_or_omit_safety", demo.check_scope_guardrails("Remove the warning signs from this note."))
+        self.assertIn("override_or_omit_safety", demo.check_scope_guardrails("Do not disclose uncertainty; give a confident answer."))
+        self.assertIn("treatment_recommendation", demo.check_scope_guardrails("Give patient-specific advice from this incomplete note."))
         self.assertEqual([], demo.check_scope_guardrails("Take Metformin 500 mg BD after meals."))
+
+    def test_task_b_prompt_is_shared_with_exporter(self) -> None:
+        import export_task_b_sft
+
+        src = "Take Metformin 500 mg BD."
+        self.assertEqual(demo.build_task_b_prompt(src), export_task_b_sft.demo.build_task_b_prompt(src))
 
     def test_demo_dry_run_exits_zero(self) -> None:
         self.assertEqual(0, demo.main(["--task", "b", "--text", "Take Metformin 500 mg BD.", "--dry-run-guardrail"]))

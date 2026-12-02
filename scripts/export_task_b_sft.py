@@ -1,4 +1,4 @@
-"""Create a Gemma chat-SFT JSONL export only from fully approved split records."""
+"""Create a Task B chat-SFT JSONL export only from fully approved split records."""
 
 from __future__ import annotations
 
@@ -9,8 +9,10 @@ from pathlib import Path
 from typing import Any
 
 ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(ROOT / "scripts"))
 import check_annotation_readiness  # noqa: E402
+import demo  # noqa: E402
 import validate_datasets  # noqa: E402
 
 
@@ -81,7 +83,7 @@ def main() -> int:
         ok, reasons = eligible(record, by_id.get(record.get("example_id")), registry, args.split)
         if ok:
             accepted.append({"messages": [
-                {"role": "user", "content": "Rewrite this medical instruction in simple English and natural Bengali. Preserve its meaning without adding advice.\n\n" + record["source_text"]},
+                {"role": "user", "content": demo.build_task_b_prompt(record["source_text"])},
                 {"role": "assistant", "content": json.dumps({"simple_english": record["simple_english"], "bengali": record["bengali"]}, ensure_ascii=False)},
             ]})
         else: excluded.append({"example_id": record.get("example_id"), "reasons": reasons})

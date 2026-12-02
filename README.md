@@ -185,7 +185,7 @@ python scripts/validate_task_b_qwen_raw.py `
 ```
 
 Only reviewed and source-approved records with an approved grouped split can
-be exported to Gemma SFT JSONL. `scripts/export_task_b_sft.py` refuses to write
+be exported to Task B SFT JSONL. `scripts/export_task_b_sft.py` refuses to write
 an empty/ineligible export and never exports the test split. No training is
 started by this workflow. Run `python scripts/check_annotation_readiness.py`
 for separate Task A and Task B status; see
@@ -209,9 +209,9 @@ source rights, split assignment, fact inventory, clinical review, English
 review and Bengali review all pass are accepted by `scripts/train_task_b_sft.py`.
 The training script uses 4-bit NF4 QLoRA, micro-batch 1, gradient accumulation
 8, 2,048-token truncation, mixed precision, evaluation/checkpoints, resume,
-TensorBoard logs and adapter export. The selected model remains
-`google/gemma-4-E2B-it`; the script does not claim this model meets the
-assignment's size or 8 GB constraint. Install the Colab-only stack from
+TensorBoard logs and adapter export. outputs/gemma_task_b_lora`, and the selected model is `Qwen/Qwen2.5-1.5B-Instruct`
+(see `configs/gemma_sft_lora.example.yaml` and `MODEL_CARD.md`; the `gemma`
+config/output naming is retained for compatibility). Install the Colab-only stack from
 `requirements-colab.txt` (in the project folder run
 `python -m pip install -r requirements-colab.txt`), pin a model revision, then
 run:

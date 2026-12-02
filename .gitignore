@@ -34,3 +34,22 @@ datasets/original/
 datasets/processed/
 medal_seen_*.sqlite
 medal_leakage_*.sqlite
+
+# Duplicated/exported dataset snapshot (mirror of data/ + datasets/, 300+ MB)
+ClinicalNoteAI_dataset/
+
+# Generated evaluation report dumps (reproducible via scripts; keep hand-written reports tracked)
+reports/medal_final_v1_bm25_baseline_*.md
+reports/medal_retrieval_baseline.md
+reports/medal_retrieval_bm25.md
+reports/medal_pilot_analysis.md
+
+# Test/tool caches and local logs
+.pytest_cache/
+.ipynb_checkpoints/
+*.egg-info/
+*.log
+
+# OS clutter
+.DS_Store
+Thumbs.db

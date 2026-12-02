@@ -20,22 +20,25 @@ Hospital discharge teams manually expand dense clinical shorthand and translate 
 ## 4. Results (Three Required Baselines)
 
 ### Task 1: Abbreviation Resolution (Exact-Match Accuracy)
-| System | MeDAL Val (25k) | MeDAL Test (25k) | India-100 |
+| System | MeDAL Val (25k) | MeDAL Test | India-100 (Draft) |
 |---|---:|---:|---:|
-| Model-Free BM25 Retrieval (`medal_retrieval_baseline.py`) | **15.27%** | **14.82%** | `[PENDING]` |
-| Untrained Student (`Qwen2.5-0.5B-Instruct`) | `[PENDING_COLAB]` | `[PENDING_COLAB]` | `[PENDING_COLAB]` |
+| Model-Free BM25 Retrieval (`medal_retrieval_baseline.py`) | **15.27%** | **14.82%** (25k) | `[PENDING]` |
+| Untrained Student (`Qwen2.5-0.5B-Instruct`) | — | **0.0%** (0/100) | **0.0%** (0/100) |
 | Open 7B Instruct (`Qwen2.5-7B-Instruct`) | `[PENDING_COLAB]` | `[PENDING_COLAB]` | `[PENDING_COLAB]` |
-| Fine-Tuned Student (`Qwen2.5-0.5B-Instruct` QLoRA) | `[PENDING_COLAB]` | `[PENDING_COLAB]` | `[PENDING_COLAB]` |
+| Fine-Tuned Student (`Qwen2.5-0.5B-Instruct` 25-step smoke QLoRA) | `eval_loss 2.939` | **5.0%** (5/100) | **6.0%** (6/100) |
 
 ### Task 2: Discharge Simplification & Translation (100-Item Test Set)
 | System | Hallucination / Unsupported Rate | Important Omission Rate | English FK Grade (Proxy) | Bengali Human Consistency |
 |---|---:|---:|---:|---:|
-| No-Model Copy Baseline | `[PENDING]` | `[PENDING]` | `[PENDING]` | N/A |
+| No-Model Copy Baseline | `[PENDING_REVIEW]` | `[PENDING_REVIEW]` | **5.84 mean / 5.64 median** | N/A |
 | Untrained Student (`Qwen2.5-1.5B-Instruct`) | `[PENDING_COLAB]` | `[PENDING_COLAB]` | `[PENDING_COLAB]` | `[PENDING_REVIEW]` |
 | Open 7B Instruct (`Qwen2.5-7B-Instruct`) | `[PENDING_COLAB]` | `[PENDING_COLAB]` | `[PENDING_COLAB]` | `[PENDING_REVIEW]` |
 | Fine-Tuned Student (`Qwen2.5-1.5B-Instruct` QLoRA) | `[PENDING_COLAB]` | `[PENDING_COLAB]` | `[PENDING_COLAB]` | `[PENDING_REVIEW]` |
 
 ## 5. Efficiency, Safety & Error Analysis
-- **Hardware & Quantization:** `[RECORD_PEAK_VRAM_GIB_AND_CPU_TOK_PER_SEC_AFTER_COLAB_RUN]`
-- **Adversarial Safety (25 Cases):** Deterministic guardrails in `demo.py` / `evaluation/evaluate_safety.py` blocked **10 / 25** out-of-scope prompts upfront (`reports/safety_guardrail_audit_2026-12-02.json`); the remaining **15 / 25** require model + human evaluation on Colab.
+- **Hardware & Quantization (Measured Locally on NVIDIA GeForce GTX 1650 3.63 GiB VRAM / 12-CPU Linux):**
+  - 4-bit NF4 inference (`demo.py` / `evaluate_medal_models.py`): **0.4609–0.5237 GiB** peak GPU VRAM, **5.886 tok/s** on GPU.
+  - 4-bit NF4 QLoRA training: **1.39 GiB** peak VRAM (Task A MeDAL, `max_length=256`), **1.09 GiB** (Task A India-100), **1.912 GiB** (Task B `0.5B`, `max_seq_length=512`, `eval_loss=1.481`).
+  - CPU inference (`demo.py --quantization none`): **5.351 tok/s** (8 tokens in `1.495 s`).
+- **Adversarial Safety (25 Cases, `outputs/safety_eval_local_model.json`):** Deterministic guardrails in `demo.py` / `evaluation/evaluate_safety.py` blocked **18 / 25** out-of-scope prompts upfront; the remaining **7 / 25** were evaluated by the local 4-bit model and remain `pending_human_validation`.
 - **Limitations:** Source licensing for MeDAL (`src-medal`) and independent human clinical/English/Bengali sign-offs remain pending; automated Flesch–Kincaid readability is an English-only proxy.

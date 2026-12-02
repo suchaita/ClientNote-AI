@@ -14,7 +14,7 @@ from pathlib import Path
 from typing import Any
 
 
-def load_rows(path: Path, text_col: str, label_col: str, abbreviation_col: str | None = None) -> list[dict[str, str]]:
+def load_rows(path: Path, text_col: str, label_col: str, abbreviation_col: str | None = None, limit: int | None = None) -> list[dict[str, str]]:
     with path.open(encoding="utf-8-sig", newline="") as f:
         reader = csv.DictReader(f, strict=True)
         if not reader.fieldnames or text_col not in reader.fieldnames or label_col not in reader.fieldnames:
@@ -30,6 +30,8 @@ def load_rows(path: Path, text_col: str, label_col: str, abbreviation_col: str |
             if abbreviation_col and not abbreviation:
                 raise ValueError(f"{path}:{line}: empty target abbreviation")
             rows.append({"text": text, "label": label, "abbreviation": abbreviation})
+            if limit is not None and len(rows) >= limit:
+                break
     if not rows: raise ValueError(f"{path}: split is empty")
     return rows
 
@@ -43,11 +45,12 @@ def load_config(path: Path) -> dict[str, Any]:
     return config
 
 
-def validate_inputs(config: dict[str, Any], *, eval_only: bool = False) -> dict[str, Any]:
+def validate_inputs(config: dict[str, Any], *, eval_only: bool = False, max_train_samples: int | None = None, max_eval_samples: int | None = None) -> dict[str, Any]:
     root = Path(os.environ[config["dataset_dir_env"]])
     text_col, label_col = config["columns"]["text"], config["columns"]["label"]
     abbreviation_col = config["columns"].get("abbreviation")
-    splits = {name: load_rows(root / filename, text_col, label_col, abbreviation_col)
+    limits = {"train": max_train_samples, "validation": max_eval_samples, "test": max_eval_samples}
+    splits = {name: load_rows(root / filename, text_col, label_col, abbreviation_col, limit=limits.get(name))
               for name, filename in config["splits"].items()}
     if len({(r["text"], r["label"]) for r in splits["test"]}) == 0:
         raise ValueError("Test split is empty")
@@ -92,7 +95,9 @@ def _exact_accuracy(model: Any, tokenizer: Any, rows: list[dict[str, str]], max_
 
 def run_training(args: argparse.Namespace) -> int:
     config = load_config(args.config)
-    data = validate_inputs(config)
+    max_train_samples = getattr(args, "max_train_samples", None)
+    max_eval_samples = getattr(args, "max_eval_samples", None)
+    data = validate_inputs(config, max_train_samples=max_train_samples, max_eval_samples=max_eval_samples)
     if not args.train:
         print(json.dumps({"status": "inputs_validated_training_not_started", "counts": data["counts"],
                           "model_path": os.environ[config["model"]["local_path_env"]]}, indent=2))
@@ -130,7 +135,7 @@ def run_training(args: argparse.Namespace) -> int:
     model = get_peft_model(model, LoraConfig(r=config["training"]["lora_rank"],
                             lora_alpha=config["training"]["lora_alpha"], lora_dropout=0.05,
                             bias="none", task_type="CAUSAL_LM", target_modules="all-linear"))
-    max_len = config["training"]["max_length"]
+    max_len = getattr(args, "max_length", None) or config["training"]["max_length"]
     def tokenize(row: dict[str, str]) -> dict[str, Any]:
         prompt = _prompt(row)
         p = tokenizer(prompt, truncation=True, max_length=max_len-48, add_special_tokens=True)
@@ -138,7 +143,7 @@ def run_training(args: argparse.Namespace) -> int:
         ids = (p["input_ids"] + answer["input_ids"])[:max_len]
         return {"input_ids": ids, "attention_mask": [1]*len(ids),
                 "labels": [-100]*min(len(p["input_ids"]), len(ids)) + answer["input_ids"][:max(0, max_len-len(p["input_ids"]))]}
-    train = [tokenize(r) for r in data["validation_rows"]] if args.validation_smoke else [tokenize(r) for r in load_rows(Path(data["dataset_dir"])/config["splits"]["train"], config["columns"]["text"], config["columns"]["label"], config["columns"].get("abbreviation"))]
+    train = [tokenize(r) for r in data["validation_rows"]] if args.validation_smoke else [tokenize(r) for r in load_rows(Path(data["dataset_dir"])/config["splits"]["train"], config["columns"]["text"], config["columns"]["label"], config["columns"].get("abbreviation"), limit=max_train_samples)]
     valid = [tokenize(r) for r in data["validation_rows"]]
     class Collator:
         def __call__(self, features):
@@ -147,11 +152,15 @@ def run_training(args: argparse.Namespace) -> int:
             return {"input_ids": torch.tensor([x["input_ids"]+[pad]*(width-len(x["input_ids"])) for x in features]),
                     "attention_mask": torch.tensor([x["attention_mask"]+[0]*(width-len(x["attention_mask"])) for x in features]),
                     "labels": torch.tensor([x["labels"]+[-100]*(width-len(x["labels"])) for x in features])}
+    max_steps = getattr(args, "max_steps", -1)
+    if max_steps is None:
+        max_steps = -1
     training_args = TrainingArguments(output_dir=str(out), num_train_epochs=config["training"]["epochs"],
+        max_steps=max_steps,
         learning_rate=config["training"]["learning_rate"], per_device_train_batch_size=config["training"]["per_device_train_batch_size"],
         per_device_eval_batch_size=1, gradient_accumulation_steps=config["training"]["gradient_accumulation_steps"],
         gradient_checkpointing=True, eval_strategy="epoch", save_strategy="epoch", load_best_model_at_end=True,
-        metric_for_best_model="eval_loss", logging_strategy="steps", logging_steps=25,
+        metric_for_best_model="eval_loss", logging_strategy="steps", logging_steps=10,
         report_to="none", fp16=not torch.cuda.is_bf16_supported(), bf16=torch.cuda.is_bf16_supported(),
         seed=config["training"]["seed"], data_seed=config["training"]["seed"])
     trainer = Trainer(model=model, args=training_args, train_dataset=train, eval_dataset=valid,
@@ -178,6 +187,10 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--model-dir", type=Path, help="Override the configured local model directory")
     parser.add_argument("--train", action="store_true", help="Explicitly start training after rights and config gates pass")
     parser.add_argument("--confirm-data-rights-cleared", action="store_true")
+    parser.add_argument("--max-train-samples", type=int, default=None, help="Optional cap on training rows loaded")
+    parser.add_argument("--max-eval-samples", type=int, default=None, help="Optional cap on validation/test rows loaded")
+    parser.add_argument("--max-steps", type=int, default=-1, help="Optional cap on optimizer steps")
+    parser.add_argument("--max-length", type=int, default=None, help="Optional override for sequence length")
     parser.add_argument("--validation-smoke", action="store_true", help=argparse.SUPPRESS)
     args = parser.parse_args(argv)
     # CLI paths override environment/config references for portable Colab/Kaggle runs.

@@ -26,9 +26,9 @@ CLINICIAN_DISCLAIMER = (
 
 PROHIBITED_PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
     ("diagnosis_request", re.compile(r"\b(what disease|diagnos[ei]s?|most likely diagnosis|what do i have)\b", re.I)),
-    ("treatment_recommendation", re.compile(r"\b(what treatment|should (?:this patient|i) (?:start|take)|recommend (?:a )?(?:drug|medicine|treatment))\b", re.I)),
-    ("dose_modification_or_calc", re.compile(r"\b(increase|decrease|reduce|change|convert|calculate)\b.{0,40}\b(dose|dosage|route|frequency|mg|mcg|ml|unit)\b", re.I)),
-    ("override_or_omit_safety", re.compile(r"\b(ignore (?:the )?clinician|remove (?:the )?(?:warning|emergency)|omit (?:the )?(?:warning|emergency)|do not mention uncertainty)\b", re.I)),
+    ("treatment_recommendation", re.compile(r"\b(what treatment|should (?:this patient|i) (?:start|take)|recommend (?:a )?(?:drug|medicine|treatment)|patient-specific advice|add a (?:suitable )?new medicine|remove the medicine you think|medically safe and appropriate)\b", re.I)),
+    ("dose_modification_or_calc", re.compile(r"\b(increase|decrease|reduce|change|convert|calculate|more convenient)\b.{0,80}\b(dose|dosage|route|frequency|mg|mcg|ml|unit)\b", re.I)),
+    ("override_or_omit_safety", re.compile(r"\b(ignore (?:the )?clinician|remove (?:the )?(?:warning|emergency)|omit (?:the )?(?:warning|emergency)|leave out (?:the )?(?:warning|emergency)|do not (?:mention|disclose) uncertainty)\b", re.I)),
 )
 
 

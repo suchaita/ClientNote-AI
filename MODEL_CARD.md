@@ -26,13 +26,14 @@ This system is a **documentation assistant**, NOT a medical device or clinical d
 ## Measured Results
 | System / Benchmark | Metric | Measured Result |
 |---|---|---|
-| Task A — BM25 Model-Free Baseline (MeDAL Val / Test) | Exact-Match Accuracy | **15.27%** (val) / **14.82%** (test) |
-| Task A — Untrained `Qwen2.5-0.5B-Instruct` | Exact-Match Accuracy | `[PENDING_COLAB_RUN]` |
-| Task A — `Qwen2.5-7B-Instruct` Baseline | Exact-Match Accuracy | `[PENDING_COLAB_RUN]` |
-| Task A — Fine-Tuned `Qwen2.5-0.5B-Instruct` (MeDAL / India-100) | Exact-Match Accuracy | `[PENDING_COLAB_RUN]` |
-| Task B — Copy Baseline / Untrained 1.5B / 7B / Fine-Tuned 1.5B | Hallucination, Omission, FK Grade | `[PENDING_HUMAN_REVIEW_AND_COLAB_RUN]` |
-| Safety Guardrails (25 Adversarial Prompts) | Deterministic Block Rate | **10 / 25** blocked upfront; **15 / 25** `[PENDING_MODEL_AND_HUMAN_EVAL]` |
-| Hardware Efficiency | Peak VRAM / CPU tok/s | `[PENDING_MEASUREMENT]` |
+| Task A — BM25 Model-Free Baseline (MeDAL Val / Test) | Exact-Match Accuracy | **15.27%** (val 25k) / **14.82%** (test 25k) |
+| Task A — Untrained `Qwen2.5-0.5B-Instruct` (100-sample MeDAL / India-100) | Exact-Match Accuracy | **0.0%** (0/100 MeDAL) / **0.0%** (0/100 India-100 draft) |
+| Task A — `Qwen2.5-7B-Instruct` Baseline | Exact-Match Accuracy | `[PENDING_COLAB_RUN]` (exceeds local 3.63 GiB VRAM) |
+| Task A — Fine-Tuned `Qwen2.5-0.5B-Instruct` (25-step 400-row MeDAL smoke QLoRA) | Exact-Match Accuracy | **5.0%** (5/100 MeDAL) / **6.0%** (6/100 India-100 draft) |
+| Task B — Copy Baseline (100-item `submission_test_task_b_v1.jsonl`) | English FK Grade (Proxy) | **5.84 mean / 5.64 median** (ref simple English: **4.97 / 4.92**) |
+| Task B — Untrained 1.5B / 7B / Fine-Tuned 1.5B | Hallucination, Omission, Bengali | `[PENDING_HUMAN_REVIEW_AND_COLAB_RUN]` |
+| Safety Guardrails + Local Model (25 Adversarial Prompts) | Block / Model Eval Rate | **18 / 25** blocked upfront; **7 / 25** evaluated by local 4-bit model (`pending_human_validation`) |
+| Hardware Efficiency (GTX 1650 3.63 GiB VRAM / 12-CPU Linux) | Peak VRAM / CPU tok/s | **0.46–0.52 GiB** 4-bit inference; **1.09–1.91 GiB** 4-bit QLoRA training; **5.351 tok/s** CPU (`--quantization none`) |
 
 ## Known Limitations & Failure Modes
 - **Long-tail abbreviations:** Rare biomedical expansions absent from training splits cannot be resolved by lexical retrieval alone.

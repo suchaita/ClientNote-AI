@@ -4,9 +4,14 @@ Only a fully reviewed, rights-cleared, sealed Task B test set is accepted.
 This tool does not assign human scores and does not claim clinical safety.
 """
 from __future__ import annotations
-import argparse, csv, json, time
+import argparse, csv, json, sys, time
 from pathlib import Path
 from typing import Any
+
+ROOT = Path(__file__).resolve().parents[1]
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+import demo  # noqa: E402
 
 STATUS_KEYS=("clinical_validation_status","english_validation_status","bengali_validation_status","fact_inventory_status")
 
@@ -61,7 +66,7 @@ def main()->int:
     started=time.perf_counter(); generated_tokens=0
     system_id=f"{a.model}+adapter" if a.adapter_dir is not None else a.model
     for row in rows:
-        prompt=("Rewrite the source in simple patient-friendly English and Bengali. Preserve every clinical fact, number, unit, medicine, timing, warning, restriction, negation, and follow-up. Do not add advice. Return JSON with simple_english and bengali only.\n\nSource:\n"+row["source_text"])
+        prompt=demo.build_task_b_prompt(row["source_text"])
         chat=[{"role":"user","content":prompt}]
         rendered=tok.apply_chat_template(chat,tokenize=False,add_generation_prompt=True)
         inputs=tok(rendered,return_tensors="pt").to(model.device)
